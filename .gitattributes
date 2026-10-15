@@ -1,0 +1,11 @@
+* text=auto
+*.ts text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.sql text eol=lf
+*.cmd text eol=crlf
+*.gltf text eol=lf
+*.bin binary
+*.png binary

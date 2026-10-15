@@ -1,0 +1,1194 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { LEONARD_URL, RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
+import { ACTIVE_CHASER } from './model-config.ts';
+import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
+import { jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
+
+const SECTION_LENGTH = 8;
+const SECTION_COUNT = 15;
+const WORLD_SCALE = 0.6;
+const LANE_WIDTH = 1.6;
+type Material = THREE.Material;
+type Vector = [number, number, number];
+
+// Furniture is baked once, then instanced along the aisle.
+class Batch {
+  entries = new Map<Material, THREE.BufferGeometry[]>();
+  add(geometry: THREE.BufferGeometry, material: Material, position: Vector, scale: Vector = [1,1,1], rotation: Vector = [0,0,0]) {
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...position),new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),new THREE.Vector3(...scale));
+    const copy=geometry.clone().applyMatrix4(matrix);
+    const items=this.entries.get(material)||[];items.push(copy);this.entries.set(material,items);
+  }
+  bake() {
+    const result: {geometry:THREE.BufferGeometry;material:Material}[]=[];
+    for(const [material,geometries] of this.entries){const geometry=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());if(geometry)result.push({geometry,material});}
+    this.entries.clear();return result;
+  }
+}
+
+interface Person {
+  group: THREE.Group;
+  body: THREE.Group;
+  head: THREE.Group;
+  leftArm: THREE.Group;
+  leftForearm: THREE.Group;
+  rightArm: THREE.Group;
+  rightForearm: THREE.Group;
+  leftLeg: THREE.Group;
+  leftShin: THREE.Group;
+  rightLeg: THREE.Group;
+  rightShin: THREE.Group;
+  shadow: THREE.Mesh;
+  jacket: THREE.MeshLambertMaterial;
+  portrait: THREE.Mesh;
+}
+
+interface Particle {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  baseScale: number;
+}
+
+export class OfficeScene {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(59, 1, 0.1, 170);
+  view: 'office' | 'outdoor' | 'entrance' = 'office';
+  preview = false;
+  private office = new THREE.Group();
+  private outdoor = new THREE.Group();
+  private actors = new THREE.Group();
+  private entrance = new THREE.Group();
+  private chunks: THREE.InstancedMesh[] = [];
+  private outdoorChunks: THREE.InstancedMesh[] = [];
+  private ceilingSigns: THREE.InstancedMesh[] = [];
+  private transform = new THREE.Object3D();
+  private templates = new Map<ObstacleKind, THREE.Group>();
+  private objects = new Map<number, THREE.Group>();
+  private pool = new Map<ObstacleKind, THREE.Group[]>();
+  private coins: THREE.InstancedMesh;
+  private runner: Person;
+  private monster: THREE.Group;
+  private monsterFallback: THREE.Group;
+  private monsterMixer: THREE.AnimationMixer | null = null;
+  private monsterCrawl: THREE.AnimationAction | null = null;
+  private monsterGap = INITIAL_CHASE_GAP;
+  private monsterX = 0;
+  private monsterCatchTime = 0;
+  private materialCache = new Map<string, THREE.MeshLambertMaterial>();
+  private box = new THREE.BoxGeometry(1, 1, 1);
+  private cylinder = new THREE.CylinderGeometry(1, 1, 1, 10);
+  private sphere = new THREE.SphereGeometry(1, 12, 8);
+  private portraitTexture: THREE.Texture | null = null;
+  private lastColor = '';
+  private lastStats = 0;
+  private rendered = 0;
+  private qualityCheck = 0;
+  private width = 480;
+  private height = 650;
+  private curvature = 0.00092;
+  private particles: Particle[] = [];
+  private particleGroup = new THREE.Group();
+  private prevJump = 0;
+  private lastEmitTime = 0;
+  private lastFrameTime = performance.now();
+  private customRunner: RiggedRunner | null = null;
+  private lastLives = 3;
+  private hitAnimationRemaining = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.25;
+    this.scene.background = new THREE.Color('#c7d0d3');
+    this.scene.fog = new THREE.Fog('#bdc7c7', 28, 90);
+    this.scene.add(new THREE.HemisphereLight('#f3faff', '#55554f', 2.8));
+    const sun = new THREE.DirectionalLight('#fff1d9', 2.2);
+    sun.position.set(-5, 9, 7);
+    this.scene.add(sun);
+    const fill = new THREE.DirectionalLight('#d2e8ff', 0.8);
+    fill.position.set(4, 3, -15);
+    this.scene.add(fill);
+    this.scene.add(this.office, this.outdoor, this.actors, this.entrance);
+    this.buildOffice();
+    this.buildOutdoor();
+    this.buildEntrance();
+    this.buildObstacles();
+    this.initParticles();
+
+    this.runner = this.person(false);
+    this.monster = new THREE.Group();
+    this.monsterFallback = this.createMonsterFallback();
+    this.monster.add(this.monsterFallback);
+    this.actors.add(this.runner.group, this.monster);
+
+    const coinGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.065, 14);
+    coinGeo.rotateX(Math.PI / 2);
+    const coinMat = this.material('#d5ff62', 0.3);
+    this.coins = new THREE.InstancedMesh(coinGeo, coinMat, 256);
+    this.coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.coins.count = 0;
+    this.coins.frustumCulled = false;
+    this.actors.add(this.coins);
+
+    this.tryLoadCustomModel();
+    void this.loadMonster();
+
+    canvas.dataset.renderMode = '3d';
+    canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      canvas.dispatchEvent(new CustomEvent('render-context-lost'));
+    });
+  }
+
+  // Subway Surfers signature world curvature vertex shader
+  private applyCurvature(material: THREE.Material) {
+    const curvature = this.curvature;
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uCurvature = { value: curvature };
+      shader.vertexShader = `
+        uniform float uCurvature;
+        ${shader.vertexShader}
+      `.replace(
+        '#include <project_vertex>',
+        `
+        #ifdef USE_INSTANCING
+          vec4 worldPos = modelMatrix * (instanceMatrix * vec4(transformed, 1.0));
+        #else
+          vec4 worldPos = modelMatrix * vec4(transformed, 1.0);
+        #endif
+        float distZ = max(0.0, -worldPos.z);
+        worldPos.y -= distZ * distZ * uCurvature;
+        vec4 mvPosition = viewMatrix * worldPos;
+        gl_Position = projectionMatrix * mvPosition;
+        `
+      );
+    };
+  }
+
+  private async tryLoadCustomModel() {
+    const canvas = this.renderer.domElement;
+    canvas.dataset.runnerModel = 'loading';
+    try {
+      const { scene: model, animations } = await new GLTFLoader().loadAsync(LEONARD_URL);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const height = bounds.getSize(new THREE.Vector3()).y;
+      if (!(height > 0)) throw new Error('Leonard has invalid bounds.');
+      model.scale.setScalar(1.85 / height);
+      model.updateMatrixWorld(true);
+      const normalized = new THREE.Box3().setFromObject(model);
+      model.position.y -= normalized.min.y;
+
+      // Keep imported rig transforms intact. Only runner.group owns the 180-degree yaw.
+      const group = new THREE.Group();
+      group.name = 'Leonard';
+      group.add(model);
+      let texturedMeshes = 0;
+      model.traverse(child => {
+        if (!(child as THREE.Mesh).isMesh) return;
+        const mesh = child as THREE.Mesh;
+        mesh.frustumCulled = false;
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          if ((material as THREE.MeshStandardMaterial).map) texturedMeshes++;
+          this.applyCurvature(material);
+        }
+      });
+      const mixer = new THREE.AnimationMixer(model);
+      const actions: RiggedRunner['actions'] = {};
+      for (const clip of animations) {
+        const name = clip.name as RunnerAction;
+        if (!['run', 'jump', 'slide', 'flip', 'hit'].includes(name)) continue;
+        const action = mixer.clipAction(clip);
+        if (name !== 'run') {
+          action.setLoop(THREE.LoopOnce, 1);
+          action.clampWhenFinished = true;
+          action.setDuration(name === 'slide' ? 0.75 : name === 'hit' ? 0.45 : 0.9);
+        }
+        actions[name] = action;
+      }
+      if (!actions.run) throw new Error('Leonard is missing the running animation.');
+      this.customRunner = { group, mixer, actions, currentAction: 'run' };
+      this.runner.group.add(group);
+      this.runner.body.visible = false;
+      let spine: THREE.Object3D | undefined;
+      model.traverse(node => { if (!spine && /Spine2$/.test(node.name)) spine = node; });
+      if (spine) {
+        this.runner.portrait.position.set(0, 15, -14);
+        this.runner.portrait.scale.set(38, 38, 1);
+        this.runner.portrait.rotation.set(0, Math.PI, 0);
+        spine.add(this.runner.portrait);
+      }
+      this.resetRunnerAnimation();
+      canvas.dataset.runnerModel = 'leonard';
+      canvas.dataset.runnerClips = Object.keys(actions).join(',');
+      canvas.dataset.runnerTextured = String(texturedMeshes > 0);
+    } catch (error) {
+      canvas.dataset.runnerModel = 'fallback';
+      console.error('Leonard could not be loaded; keeping the fallback runner.', error);
+    }
+  }
+
+  resetRunnerAnimation() {
+    this.lastLives = 3;
+    this.hitAnimationRemaining = 0;
+    this.prevJump = 0;
+    this.monsterGap = INITIAL_CHASE_GAP;
+    this.monsterX = 0;
+    this.monsterCatchTime = 0;
+    this.monsterMixer?.stopAllAction();
+    this.monsterCrawl?.reset().play();
+    this.monsterMixer?.update(0);
+    if (!this.customRunner) return;
+    this.customRunner.mixer.stopAllAction();
+    this.customRunner.actions.run?.reset().play();
+    this.customRunner.currentAction = 'run';
+    this.customRunner.mixer.update(0);
+    this.customRunner.group.position.y = 0;
+    this.customRunner.group.rotation.set(0, 0, 0);
+  }
+
+  private createMonsterFallback() {
+    const group = new THREE.Group();
+    const skin = this.material('#657b67'), dark = this.material('#293b34');
+    this.mesh(group, this.sphere, skin, [0,.5,0], [.43,.32,.67]);
+    this.mesh(group, this.sphere, dark, [0,.42,.65], [.32,.25,.34]);
+    for (const side of [-1,1]) {
+      this.mesh(group, this.sphere, this.material('#ee6f54',.6), [side*.13,.49,.94], [.055,.05,.025]);
+      for (const z of [-.48,.42]) {
+        const leg = new THREE.Group(); leg.position.set(side*.4,.27,z);
+        this.mesh(leg, this.box, skin, [side*.18,0,0], [.55,.15,.18], [0,0,side*.3]);
+        this.mesh(leg, this.box, dark, [side*.4,-.16,.12], [.18,.2,.45]);
+        leg.userData.crawlLeg = true; group.add(leg);
+      }
+    }
+    return group;
+  }
+
+  private async loadMonster() {
+    const canvas = this.renderer.domElement;
+    canvas.dataset.chaserModel = 'loading';
+    try {
+      const { scene: model, animations } = await new GLTFLoader().loadAsync(ACTIVE_CHASER.url);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const height = bounds.getSize(new THREE.Vector3()).y;
+      if (!(height > 0)) throw new Error('Crawl monster has invalid bounds.');
+      model.scale.setScalar(2.1 / height);
+      model.updateMatrixWorld(true);
+      model.position.y -= new THREE.Box3().setFromObject(model).min.y;
+      model.traverse(child => {
+        if (!(child as THREE.Mesh).isMesh) return;
+        const mesh = child as THREE.Mesh; mesh.frustumCulled = false;
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) this.applyCurvature(material);
+      });
+      const clip = animations.find(animation => animation.name === 'crawl');
+      if (!clip) throw new Error('Crawl monster is missing its animation.');
+      this.monsterMixer = new THREE.AnimationMixer(model);
+      this.monsterCrawl = this.monsterMixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play();
+      this.monsterMixer.update(0);
+      this.monster.add(model);
+      this.monsterFallback.visible = false;
+      canvas.dataset.chaserModel = 'crawl-monster';
+    } catch (error) {
+      canvas.dataset.chaserModel = 'fallback';
+      console.error('Crawl monster unavailable; keeping the procedural creature.', error);
+    }
+  }
+
+  private initParticles() {
+    const geo = new THREE.SphereGeometry(0.08, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 40; i++) {
+      const mesh = new THREE.Mesh(geo, mat.clone());
+      mesh.visible = false;
+      this.particleGroup.add(mesh);
+      this.particles.push({ mesh, vx: 0, vy: 0, vz: 0, life: 1, maxLife: 1, baseScale: 1 });
+    }
+    this.actors.add(this.particleGroup);
+  }
+
+  private emitDust(x: number, y: number, z: number, count = 6, color = '#e0e8f0', speed = 1.2) {
+    let spawned = 0;
+    for (const p of this.particles) {
+      if (p.life >= p.maxLife) {
+        p.mesh.visible = true;
+        p.mesh.position.set(x, y + 0.05, z);
+        const angle = Math.random() * Math.PI * 2;
+        const spd = (0.4 + Math.random() * 0.6) * speed;
+        p.vx = Math.cos(angle) * spd;
+        p.vy = 0.2 + Math.random() * 0.35;
+        p.vz = Math.sin(angle) * spd + 0.4;
+        p.life = 0;
+        p.maxLife = 0.22 + Math.random() * 0.18;
+        p.baseScale = 0.6 + Math.random() * 0.5;
+        (p.mesh.material as THREE.MeshBasicMaterial).color.set(color);
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.65;
+        spawned++;
+        if (spawned >= count) break;
+      }
+    }
+  }
+
+  private updateParticles(dt: number) {
+    for (const p of this.particles) {
+      if (p.life < p.maxLife) {
+        p.life += dt;
+        const progress = p.life / p.maxLife;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.vy -= 1.8 * dt;
+        const currentScale = p.baseScale * (1 - progress);
+        p.mesh.scale.setScalar(Math.max(0.01, currentScale));
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.65 * (1 - progress);
+        if (p.life >= p.maxLife) {
+          p.mesh.visible = false;
+        }
+      }
+    }
+  }
+
+  private material(color: string, glow = 0) {
+    const key = `${color}:${glow}`;
+    let mat = this.materialCache.get(key);
+    if (!mat) {
+      mat = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
+      this.applyCurvature(mat);
+      this.materialCache.set(key, mat);
+    }
+    return mat;
+  }
+
+  private mesh(parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: Material, position: Vector, scale: Vector = [1, 1, 1], rotation: Vector = [0, 0, 0]) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    mesh.scale.set(...scale);
+    mesh.rotation.set(...rotation);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  private label(text: string, width = 512, height = 128, background = '#124c9a', foreground = '#ffffff') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = background;
+    c.fillRect(0, 0, width, height);
+    c.fillStyle = foreground;
+    c.textBaseline = 'middle';
+    c.textAlign = 'center';
+    c.font = `italic 800 ${height * 0.63}px Arial, sans-serif`;
+    c.fillText(text, width * 0.5, height * 0.53, width * 0.9);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
+  private carpet() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#676867';
+    c.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 2; col++) {
+        c.save();
+        c.translate(col * 128 + 64, row * 128 + 64);
+        if ((row + col) % 2) c.rotate(Math.PI / 2);
+        for (let i = -64; i < 64; i++) {
+          const shade = 85 + ((i * 17 + 137) % 35);
+          c.strokeStyle = `rgb(${shade},${shade + 1},${shade})`;
+          c.beginPath();
+          c.moveTo(i, -64);
+          c.lineTo(i, 64);
+          c.stroke();
+        }
+        c.strokeStyle = '#454847';
+        c.strokeRect(-63.5, -63.5, 127, 127);
+        c.restore();
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(6.5, 4);
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    const mat = new THREE.MeshLambertMaterial({ map: texture, color: '#b3b6b4' });
+    this.applyCurvature(mat);
+    return mat;
+  }
+
+  private fiuuLogo() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 768;
+    canvas.height = 224;
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#114f9d';
+    c.fillRect(0, 0, 768, 224);
+    c.fillStyle = '#23bd46';
+    c.fillRect(0, 210, 768, 14);
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 20;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(65, 65);
+    c.lineTo(153, 65);
+    c.lineTo(139, 146);
+    c.stroke();
+    c.fillStyle = '#26d842';
+    c.beginPath();
+    c.arc(80, 120, 14, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = 'italic 800 156px Arial, sans-serif';
+    c.textBaseline = 'middle';
+    c.fillText('Fiuu', 213, 119, 510);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
+  private buildOffice() {
+    const b = new Batch(),
+      white = this.material('#dddeda'),
+      cream = this.material('#efeee3'),
+      orange = this.material('#ba6d32'),
+      wood = this.material('#b6a17b'),
+      metal = this.material('#62686a'),
+      dark = this.material('#33383c'),
+      gray = this.material('#bbbdb6');
+    const add = (mat: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => b.add(this.box, mat, p, s, r);
+    const glass = new THREE.MeshLambertMaterial({ color: '#91abb0', transparent: true, opacity: 0.2, depthWrite: false });
+    this.applyCurvature(glass);
+    const lamp = this.material('#fffce6', 1.6);
+    const floorGeometry = new THREE.PlaneGeometry(15, 8);
+    floorGeometry.rotateX(-Math.PI / 2);
+    b.add(floorGeometry, this.carpet(), [0, 0, 0]);
+    floorGeometry.dispose();
+    const ceilingMat = new THREE.MeshBasicMaterial({ color: '#bcbeb8' });
+    this.applyCurvature(ceilingMat);
+    add(ceilingMat, [0, 4.65, 0], [15, 0.18, 8]);
+    add(white, [7.5, 2.3, 0], [0.2, 4.6, 8]);
+    add(gray, [-7.5, 2.3, 0], [0.2, 4.6, 8]);
+    add(white, [0, 4.35, -3.85], [15, 0.55, 0.3]);
+
+    add(glass, [-3.7, 2, -1.8], [0.035, 3.8, 3.8]);
+    add(glass, [-3.7, 2, 2], [0.035, 3.8, 3.7]);
+    for (const z of [-3.8, 0, 3.8]) {
+      add(dark, [-3.7, 2, z], [0.055, 4, 0.055]);
+      add(white, [-6.3, 2.3, z], [0.35, 4.6, 0.3]);
+    }
+
+    add(wood, [5.1, 0.87, 0], [2.4, 0.045, 8]);
+    add(cream, [5.1, 0.93, 0], [2.4, 0.08, 8]);
+    add(wood, [5.1, 1.2, 0], [0.09, 0.49, 8]);
+    for (const z of [-3.83, 3.83]) for (const x of [4.05, 6.15]) add(metal, [x, 0.44, z], [0.055, 0.86, 0.055]);
+    for (const z of [-2, 2]) {
+      for (const x of [4.45, 5.75]) {
+        add(orange, [x, 0.41, z + 1.1], [0.62, 0.78, 0.78]);
+        for (const y of [0.24, 0.49, 0.68]) add(dark, [x - 0.32, y, z + 1.1], [0.02, 0.018, 0.19]);
+      }
+      add(dark, [5, 0.97, z], [0.45, 0.035, 0.3]);
+      add(metal, [5, 1.2, z], [0.06, 0.45, 0.06]);
+      add(dark, [5, 1.48, z], [0.07, 0.55, 0.87]);
+      add(this.material('#315879', 0.1), [4.956, 1.48, z], [0.005, 0.46, 0.76]);
+      this.chair(b, 3.15, z, -Math.PI / 2);
+      this.chair(b, 7.0, z, Math.PI / 2);
+      this.chair(b, -4.35, z, Math.PI / 2);
+      add(cream, [-5.6, 0.93, z], [1.2, 0.08, 3.8]);
+      add(orange, [-5.6, 0.41, z + 1.1], [0.62, 0.78, 0.78]);
+      add(metal, [-6.1, 0.44, z - 1.7], [0.06, 0.86, 0.06]);
+    }
+    for (const x of [-1.4, 1.4]) {
+      add(dark, [x, 3.97, 0], [0.14, 0.12, 2.6]);
+      add(lamp, [x, 3.9, 0], [0.11, 0.025, 2.5]);
+      for (const z of [-0.9, 0.9]) b.add(this.cylinder, metal, [x, 4.28, z], [0.008, 0.6, 0.008]);
+    }
+    add(gray, [0, 4.52, -2.6], [1.1, 0.11, 1.1]);
+    add(dark, [0, 4.45, -2.6], [0.83, 0.015, 0.83]);
+    for (let i = -3; i <= 3; i++) add(gray, [0, 4.435, -2.6 + i * 0.11], [0.8, 0.025, 0.035]);
+
+    for (const x of [-2.45, 2.45]) add(this.material('#8abf4e', 0.15), [x, 0.008, 0], [0.035, 0.012, 8]);
+    const planter = this.material('#e3e3d7'),
+      green = this.material('#487d50');
+    b.add(this.cylinder, planter, [-3.1, 0.23, -3.45], [0.22, 0.46, 0.22]);
+    for (let i = 0; i < 5; i++)
+      b.add(this.sphere, green, [-3.1 + Math.sin(i * 2) * 0.1, 0.65 + i * 0.05, -3.45 + Math.cos(i * 2) * 0.1], [0.11, 0.36, 0.08], [0, i, Math.sin(i) * 0.3]);
+
+    for (const { geometry, material } of b.bake()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, SECTION_COUNT);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      this.chunks.push(mesh);
+      this.office.add(mesh);
+    }
+
+    const signs = new Batch();
+    const logoMat = new THREE.MeshBasicMaterial({ map: this.fiuuLogo() });
+    this.applyCurvature(logoMat);
+    signs.add(this.box, this.material('#1451a1'), [0, 3.75, 0], [2.35, 0.7, 0.14]);
+    signs.add(new THREE.PlaneGeometry(2.25, 0.66), logoMat, [0, 3.75, 0.078]);
+    for (const x of [-0.93, 0.93]) signs.add(this.cylinder, metal, [x, 4.3, 0], [0.012, 0.64, 0.012]);
+    for (const { geometry, material } of signs.bake()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, 5);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      this.ceilingSigns.push(mesh);
+      this.office.add(mesh);
+    }
+  }
+
+  private chair(b: Batch, x: number, z: number, rotation: number) {
+    const frame = this.material('#dfdfd8'),
+      mesh = this.material('#a8adaa'),
+      black = this.material('#30373c');
+    const matrix = new THREE.Matrix4().makeRotationY(rotation),
+      point = new THREE.Vector3();
+    const add = (geometry: THREE.BufferGeometry, material: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => {
+      point.set(...p).applyMatrix4(matrix);
+      b.add(geometry, material, [point.x + x, point.y, point.z + z], s, [r[0], r[1] + rotation, r[2]]);
+    };
+    add(this.cylinder, black, [0, 0.3, 0], [0.045, 0.45, 0.045]);
+    add(this.box, frame, [0, 0.6, 0], [0.68, 0.11, 0.7]);
+    add(this.box, frame, [-0.33, 0.8, 0], [0.065, 0.1, 0.62]);
+    add(this.box, frame, [0.33, 0.8, 0], [0.065, 0.1, 0.62]);
+    add(this.box, frame, [-0.3, 0.73, 0.19], [0.05, 0.3, 0.05]);
+    add(this.box, frame, [0.3, 0.73, 0.19], [0.05, 0.3, 0.05]);
+    for (const side of [-1, 1]) add(this.box, frame, [side * 0.315, 1.04, 0.3], [0.055, 0.7, 0.08]);
+    for (const y of [0.7, 1.38]) add(this.box, frame, [0, y, 0.3], [0.64, 0.055, 0.08]);
+    add(this.box, mesh, [0, 1.04, 0.3], [0.58, 0.62, 0.035]);
+    for (let row = 0; row < 7; row++) add(this.box, frame, [0, 0.78 + row * 0.085, 0.275], [0.57, 0.009, 0.008]);
+    add(this.box, frame, [0, 0.9, 0.4], [0.07, 0.6, 0.08]);
+    add(this.sphere, frame, [0, 1.51, 0.3], [0.21, 0.13, 0.09]);
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      add(this.box, black, [Math.sin(a) * 0.2, 0.12, Math.cos(a) * 0.2], [0.055, 0.04, 0.43], [0, a, 0]);
+      add(this.sphere, black, [Math.sin(a) * 0.38, 0.08, Math.cos(a) * 0.38], [0.07, 0.07, 0.05]);
+    }
+  }
+
+  private buildOutdoor() {
+    const b = new Batch(),
+      blue = this.material('#278dcc'),
+      facade = this.material('#2487c5'),
+      red = this.material('#de493b'),
+      gray = this.material('#c4c7bd'),
+      white = this.material('#e5e9e1'),
+      frame = this.material('#3c6678'),
+      glass = this.material('#4a879b'),
+      rail = this.material('#225e8c');
+    const add = (mat: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => b.add(this.box, mat, p, s, r);
+    add(gray, [0, -0.09, 0], [22, 0.16, 8]);
+    add(blue, [0, 0.006, 0], [5.6, 0.025, 8]);
+    for (const x of [-2.45, 2.45]) add(this.material('#b8e8fa', 0.1), [x, 0.025, 0], [0.045, 0.009, 8]);
+    for (const x of [-0.8, 0.8]) for (const z of [-2, 2]) add(this.material('#68b3dd'), [x, 0.024, z], [0.025, 0.006, 1.5]);
+    for (const side of [-1, 1]) {
+      const x = side * 8.1;
+      add(facade, [x, 5.25, 0], [4, 10.5, 7.9]);
+      for (const y of [5.1, 8.1]) {
+        add(glass, [side * 6.08, y, 0], [0.045, 2.15, 6.7]);
+        for (const z of [-2.5, -0.84, 0.84, 2.5]) add(white, [side * 6.045, y, z], [0.055, 2.15, 0.035]);
+        add(white, [side * 6.04, y, 0], [0.055, 0.035, 6.7]);
+      }
+      for (const z of [-3.55, 3.55]) add(red, [side * 5.96, 5.5, z], [0.27, 9.1, 0.18]);
+      add(this.material('#165a84'), [side * 7.6, 10.52, 0], [5, 0.22, 8.1]);
+      add(this.material('#e77932'), [side * 6.06, 1.75, 0], [0.13, 3.5, 7.8]);
+      add(glass, [side * 5.97, 1.55, 0], [0.045, 2.85, 6.65]);
+      for (const z of [-3.32, -0.8, 0.8, 3.32]) add(frame, [side * 5.93, 1.55, z], [0.07, 2.92, 0.045]);
+      add(frame, [side * 5.93, 2.98, 0], [0.07, 0.055, 6.7]);
+      add(this.material('#1758a3'), [side * 5.92, 3.45, 0], [0.15, 0.76, 7.2]);
+      const outdoorLogoMat = new THREE.MeshBasicMaterial({ map: this.fiuuLogo() });
+      this.applyCurvature(outdoorLogoMat);
+      b.add(new THREE.PlaneGeometry(2.7, 0.72), outdoorLogoMat, [side * 5.83, 3.45, 0], [1, 1, 1], [0, (-side * Math.PI) / 2, 0]);
+      add(gray, [side * 4.85, 3.98, 0], [2.4, 0.15, 8]);
+      for (const y of [0.15, 0.85]) add(rail, [side * 3.1, y, 0], [0.05, 0.055, 8]);
+      for (let z = -3.75; z < 4; z += 0.5) add(rail, [side * 3.1, 0.5, z], [0.028, 0.72, 0.028]);
+      for (let z = -3.6; z < 4; z += 0.8) add(this.material('#a6b3b3'), [side * 4.65, 0.005, z], [2.6, 0.006, 0.013]);
+      for (const dx of [3.55, 4.35, 5.15]) add(this.material('#a6b3b3'), [side * dx, 0.006, 0], [0.013, 0.006, 8]);
+      add(gray, [side * 5.8, 1.9, -3.85], [0.25, 3.8, 0.26]);
+    }
+    for (const { geometry, material } of b.bake()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, SECTION_COUNT);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      this.outdoorChunks.push(mesh);
+      this.outdoor.add(mesh);
+    }
+  }
+
+  private buildEntrance() {
+    const g = this.entrance,
+      blue = this.material('#1974b7'),
+      red = this.material('#d34237'),
+      gray = this.material('#b5bab6'),
+      white = this.material('#e6e8df'),
+      dark = this.material('#24323b'),
+      orange = this.material('#e97b22'),
+      green = this.material('#28b842');
+    const box = (material: Material, p: Vector, s: Vector) => this.mesh(g, this.box, material, p, s);
+    box(this.material('#adb5ae'), [0, -0.08, 0], [35, 0.15, 22]);
+    for (let i = -10; i < 11; i++) box(this.material('#858f8c'), [i * 0.8, 0.004, 3], [0.012, 0.006, 12]);
+    for (let i = -3; i < 15; i++) box(this.material('#858f8c'), [0, 0.005, i * 0.8], [20, 0.006, 0.012]);
+
+    for (let unit = -1; unit <= 1; unit++) {
+      const x = unit * 7.5;
+      box(blue, [x, 5.3, -2.3], [7.4, 10.6, 2.8]);
+      for (const y of [5.2, 8.1]) {
+        box(this.material('#466d7a'), [x, y, -0.865], [5.9, 2.15, 0.05]);
+        for (const dx of [-2, -0.7, 0.7, 2]) box(white, [x + dx, y, -0.81], [0.04, 2.15, 0.05]);
+        box(white, [x, y, -0.81], [5.9, 0.04, 0.06]);
+      }
+      for (const dx of [-3.1, 3.1]) box(red, [x + dx, 5.5, -0.67], [0.21, 9.4, 0.44]);
+      box(blue, [x, 10.5, -1.15], [7.8, 0.25, 4.4]);
+    }
+    box(gray, [0, 2, -0.65], [7.2, 4, 0.65]);
+    box(blue, [0, 3.6, -0.13], [6.4, 1.1, 0.8]);
+    const signMat = new THREE.MeshBasicMaterial({ map: this.label('Fiuu', 512, 160) });
+    this.mesh(g, new THREE.PlaneGeometry(3.3, 0.99), signMat, [0.1, 3.63, 0.285]);
+    box(green, [0, 3.05, 0.3], [6.4, 0.1, 0.12]);
+    const glass = new THREE.MeshLambertMaterial({ color: '#86aab0', transparent: true, opacity: 0.35, depthWrite: false });
+    for (const side of [-1, 1]) {
+      box(glass, [side * 0.91, 1.5, -0.25], [1.78, 2.9, 0.04]);
+      for (const dx of [-1.8, 0, 1.8]) box(dark, [dx, 1.5, -0.18], [0.055, 3, 0.08]);
+      box(dark, [side * 0.13, 1.45, 0.01], [0.035, 0.8, 0.08]);
+      box(this.material('#719fbb'), [side * 0.9, 1, -0.16], [1.76, 0.27, 0.015]);
+    }
+    box(dark, [0, 2.98, -0.15], [3.7, 0.06, 0.09]);
+    box(this.material('#58666c'), [0, 0.04, 0.5], [3.8, 0.08, 0.9]);
+    box(orange, [-5.3, 1.8, -0.35], [3, 3.6, 0.3]);
+    for (const y of [0.35, 0.65]) box(white, [-5.3, y, -0.16], [3, 0.13, 0.03]);
+    box(green, [-5.3, 0.5, -0.13], [3, 0.13, 0.03]);
+
+    box(green, [-2.6, 3.7, 1.25], [1.65, 0.7, 0.2]);
+    box(blue, [-2.57, 3.76, 1.38], [1.65, 0.67, 0.18]);
+    this.mesh(g, new THREE.PlaneGeometry(1.5, 0.49), signMat, [-2.57, 3.76, 1.48]);
+    for (const x of [-3.16, -1.98]) box(dark, [x, 4.33, 1.3], [0.035, 0.65, 0.04]);
+    for (const x of [-3.45, 3.45]) box(gray, [x, 2.1, 0.9], [0.38, 4.2, 2.9]);
+    box(gray, [0, 4.37, 0.85], [7.3, 0.35, 3.2]);
+    box(this.material('#2785be'), [0, 0.07, 6.5], [30, 0.08, 2]);
+    const rail = this.material('#316c92');
+    box(rail, [0, 0.75, 5.4], [30, 0.04, 0.04]);
+    for (let x = -15; x < 15; x += 0.55) box(rail, [x, 0.41, 5.4], [0.025, 0.68, 0.025]);
+    box(white, [0, 1.8, -3.5], [6, 3.6, 0.2]);
+    box(this.material('#666f69'), [0, 0, -2.3], [6, 0.03, 4.5]);
+  }
+
+  private buildObstacles() {
+    for (const kind of ['bug', 'fraud', 'barrier', 'firewall'] as ObstacleKind[]) {
+      const b = new Batch();
+      const add = (mat: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => b.add(this.box, mat, p, s, r);
+      if (kind === 'bug') {
+        b.add(this.sphere, this.material('#ad5ed2'), [0, 0.5, 0], [0.48, 0.5, 0.5]);
+        b.add(this.sphere, this.material('#cf8bed'), [0, 0.74, 0.3], [0.34, 0.25, 0.28]);
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i++) add(this.material('#8b41b1'), [side * 0.46, 0.3, 0.3 - i * 0.3], [0.55, 0.07, 0.08], [0, side * (i - 1) * 0.45, side * 0.2]);
+          b.add(this.sphere, this.material('#202032'), [side * 0.15, 0.8, 0.53], [0.065, 0.08, 0.04]);
+        }
+      } else if (kind === 'fraud') {
+        add(this.material('#ea6174'), [0, 0.86, 0], [0.95, 1.72, 0.3]);
+        const fraudLabelMat = new THREE.MeshBasicMaterial({ map: this.label('FRAUD', 256, 128, '#6d263e', '#fff5f6') });
+        this.applyCurvature(fraudLabelMat);
+        add(fraudLabelMat, [0, 1, 0.159], [0.84, 0.43, 0.015]);
+        add(this.material('#ffb1ba'), [0, 1.5, 0.17], [0.65, 0.08, 0.02]);
+      } else if (kind === 'barrier') {
+        add(this.material('#edb156'), [0, 0.43, 0], [1.2, 0.62, 0.3]);
+        for (let i = -2; i <= 2; i++) add(this.material('#4b4642'), [i * 0.24, 0.43, 0.16], [0.1, 0.6, 0.012], [0, 0, -0.4]);
+        for (const x of [-0.45, 0.45]) add(this.material('#666d72'), [x, 0.12, 0], [0.12, 0.25, 0.5]);
+      } else {
+        for (const x of [-0.62, 0.62]) add(this.material('#697f8b'), [x, 1.1, 0], [0.08, 2.2, 0.18]);
+        add(this.material('#5bd5e2', 0.15), [0, 1.8, 0], [1.3, 0.8, 0.25]);
+        const fwLabelMat = new THREE.MeshBasicMaterial({ map: this.label('FIREWALL', 512, 128, '#5bd5e2', '#143742') });
+        this.applyCurvature(fwLabelMat);
+        add(fwLabelMat, [0, 1.8, 0.135], [1.16, 0.36, 0.015]);
+      }
+      const group = new THREE.Group();
+      for (const { geometry, material } of b.bake()) group.add(new THREE.Mesh(geometry, material));
+      this.templates.set(kind, group);
+    }
+  }
+
+  // Articulated runner with knees, elbows, skate cap, running shoes, and floor contact shadow
+  private person(guard: boolean): Person {
+    const group = new THREE.Group(),
+      body = new THREE.Group();
+    group.add(body);
+    const jacket = new THREE.MeshLambertMaterial({ color: guard ? '#384f6f' : '#b4ee5b' });
+    this.applyCurvature(jacket);
+    const skin = this.material('#cc946b');
+    const pants = this.material(guard ? '#202b38' : '#2d3748');
+    const shoeMat = this.material(guard ? '#131b24' : '#f0efe7');
+    const shoeSole = this.material(guard ? '#0d131a' : '#d5ff62');
+
+    // Torso / Jacket
+    this.mesh(body, this.box, jacket, [0, 1.05, 0], [0.58, 0.65, 0.34]);
+    this.mesh(body, this.box, this.material(guard ? '#1e2b3c' : '#ffffff'), [0, 1.34, 0.05], [0.26, 0.08, 0.22]);
+
+    // Head group
+    const head = new THREE.Group();
+    head.position.set(0, 1.48, 0);
+    this.mesh(head, this.sphere, skin, [0, 0.16, 0], [0.25, 0.27, 0.24]);
+
+    if (guard) {
+      // Guard visor cap with security badge
+      this.mesh(head, this.box, this.material('#20344d'), [0, 0.31, 0.02], [0.54, 0.12, 0.52]);
+      this.mesh(head, this.box, this.material('#101c2c'), [0, 0.27, 0.26], [0.46, 0.04, 0.24]);
+      this.mesh(head, this.box, this.material('#f3c644', 0.4), [0, 0.33, 0.26], [0.09, 0.09, 0.04]);
+    } else {
+      // Subway Surfers style backwards skate cap
+      const capMat = this.material('#ff5e62');
+      this.mesh(head, this.sphere, capMat, [0, 0.28, -0.02], [0.27, 0.16, 0.26]);
+      this.mesh(head, this.box, capMat, [0, 0.25, -0.22], [0.32, 0.04, 0.22], [0.15, 0, 0]);
+      this.mesh(head, this.cylinder, this.material('#ffffff'), [0, 0.02, 0], [0.24, 0.04, 0.22]);
+    }
+    body.add(head);
+
+    // Articulated limbs with knee and elbow joints
+    const createLimb = (x: number, y: number, isLeg: boolean) => {
+      const upper = new THREE.Group();
+      upper.position.set(x, y, 0);
+      const upperMat = isLeg ? pants : jacket;
+      if (isLeg) {
+        this.mesh(upper, this.box, upperMat, [0, -0.2, 0], [0.2, 0.4, 0.22]);
+      } else {
+        this.mesh(upper, this.box, upperMat, [0, -0.18, 0], [0.16, 0.36, 0.17]);
+      }
+
+      const lower = new THREE.Group();
+      lower.position.set(0, isLeg ? -0.4 : -0.36, 0);
+
+      if (isLeg) {
+        this.mesh(lower, this.box, upperMat, [0, -0.18, 0], [0.18, 0.36, 0.2]);
+        const foot = this.mesh(lower, this.box, shoeMat, [0, -0.37, 0.07], [0.22, 0.14, 0.4]);
+        this.mesh(foot, this.box, shoeSole, [0, -0.05, 0], [0.23, 0.04, 0.42]);
+      } else {
+        this.mesh(lower, this.box, skin, [0, -0.15, 0], [0.14, 0.3, 0.14]);
+        this.mesh(lower, this.sphere, skin, [0, -0.32, 0], [0.08, 0.09, 0.08]);
+      }
+
+      upper.add(lower);
+      body.add(upper);
+      return { upper, lower };
+    };
+
+    const leftLegData = createLimb(-0.18, 0.72, true);
+    const rightLegData = createLimb(0.18, 0.72, true);
+    const leftArmData = createLimb(-0.39, 1.32, false);
+    const rightArmData = createLimb(0.39, 1.32, false);
+
+    // Portrait patch on jacket back
+    const portrait = this.mesh(
+      body,
+      new THREE.PlaneGeometry(0.37, 0.37),
+      new THREE.MeshBasicMaterial({ map: this.label(guard ? 'SEC' : 'ƒ', 128, 128, guard ? '#21324c' : '#5b842f') }),
+      [0, 1.1, -0.186],
+      [1, 1, 1],
+      [0, Math.PI, 0]
+    );
+
+    // Dynamic ground blob shadow pinned to floor
+    const shadowTexture = (() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const c = canvas.getContext('2d')!;
+      const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0, '#00000080');
+      gradient.addColorStop(0.5, '#00000045');
+      gradient.addColorStop(1, '#00000000');
+      c.fillStyle = gradient;
+      c.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    })();
+    const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity: 0.65, depthWrite: false });
+    const shadow = this.mesh(group, new THREE.PlaneGeometry(1.5, 1.5), shadowMat, [0, 0.015, 0], [1, 1, 1], [-Math.PI / 2, 0, 0]);
+
+    return {
+      group,
+      body,
+      head,
+      leftArm: leftArmData.upper,
+      leftForearm: leftArmData.lower,
+      rightArm: rightArmData.upper,
+      rightForearm: rightArmData.lower,
+      leftLeg: leftLegData.upper,
+      leftShin: leftLegData.lower,
+      rightLeg: rightLegData.upper,
+      rightShin: rightLegData.lower,
+      shadow,
+      jacket,
+      portrait
+    };
+  }
+
+  resize(width: number, height: number) {
+    this.width = width;
+    this.height = height;
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+
+  setPortrait(image: HTMLImageElement | null) {
+    this.runner.portrait.visible = image !== null;
+    const material = this.runner.portrait.material as THREE.MeshBasicMaterial;
+    material.map?.dispose();
+    this.portraitTexture = null;
+    if (image) {
+      const texture = new THREE.Texture(image);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      this.portraitTexture = texture;
+      material.map = texture;
+    } else material.map = this.label('ƒ', 128, 128, '#5b842f');
+    material.needsUpdate = true;
+  }
+
+  render(state: RunState, clock: number, active: boolean, paused: boolean, color: string, shake: number) {
+    const now = performance.now();
+    const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+    this.lastFrameTime = now;
+
+    this.office.visible = this.view === 'office';
+    this.outdoor.visible = this.view === 'outdoor';
+    this.entrance.visible = this.view === 'entrance';
+    this.actors.visible = !this.entrance.visible && !this.preview;
+    const moving = active && !paused,
+      pace = speedAt(state.elapsed) / 18;
+
+    if (!this.entrance.visible) {
+      const distance = active || state.ended ? state.distance * WORLD_SCALE : clock * 1.2;
+      const offset = distance % SECTION_LENGTH;
+      for (const chunk of this.office.visible ? this.chunks : this.outdoorChunks) {
+        for (let i = 0; i < SECTION_COUNT; i++) {
+          this.transform.position.set(0, 0, 8 - i * SECTION_LENGTH + offset);
+          this.transform.rotation.set(0, 0, 0);
+          this.transform.scale.setScalar(1);
+          this.transform.updateMatrix();
+          chunk.setMatrixAt(i, this.transform.matrix);
+        }
+        chunk.instanceMatrix.needsUpdate = true;
+      }
+      if (this.office.visible)
+        for (const signs of this.ceilingSigns) {
+          for (let i = 0; i < 5; i++) {
+            this.transform.position.set(0, 0, 8 - i * 24 + (distance % 24));
+            this.transform.rotation.set(0, 0, 0);
+            this.transform.scale.setScalar(1);
+            this.transform.updateMatrix();
+            signs.setMatrixAt(i, this.transform.matrix);
+          }
+          signs.instanceMatrix.needsUpdate = true;
+        }
+
+      const actual = this.preview
+        ? []
+        : active || state.ended
+        ? state.entities
+        : [
+            { id: -1, lane: 0, z: 30, kind: 'bug' as const, checked: false },
+            { id: -2, lane: 2, z: 54, kind: 'fraud' as const, checked: false },
+            ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: 1, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
+          ];
+
+      const visible = new Set<number>();
+      let coinCount = 0;
+      const runnerWorldX = (state.visualLane - 1) * LANE_WIDTH;
+
+      for (const entity of actual) {
+        if (entity.kind === 'coin') {
+          if (coinCount >= 256) continue;
+          const coinZ = -(entity.z - 6) * WORLD_SCALE;
+          const coinX = (entity.lane - 1) * LANE_WIDTH;
+          // Subway Surfers coin magnet swoop
+          const proximity = entity.z < 20 && entity.z > 4 ? Math.max(0, (20 - entity.z) / 16) : 0;
+          const posX = THREE.MathUtils.lerp(coinX, runnerWorldX, proximity * 0.72);
+          const posY = 0.7 + Math.sin(clock * 5 + entity.id) * 0.05 + proximity * 0.45;
+
+          this.transform.position.set(posX, posY, coinZ);
+          this.transform.rotation.set(0, clock * (3.0 + proximity * 4.0), 0);
+          this.transform.scale.setScalar(1 + proximity * 0.25);
+          this.transform.updateMatrix();
+          this.coins.setMatrixAt(coinCount++, this.transform.matrix);
+          continue;
+        }
+
+        visible.add(entity.id);
+        let object = this.objects.get(entity.id);
+        if (!object) {
+          const pool = this.pool.get(entity.kind) || [];
+          object = pool.pop() || this.templates.get(entity.kind)!.clone();
+          object.userData.kind = entity.kind;
+          this.pool.set(entity.kind, pool);
+          this.objects.set(entity.id, object);
+          this.actors.add(object);
+        }
+        object.position.set((entity.lane - 1) * LANE_WIDTH, 0, -(entity.z - 6) * WORLD_SCALE);
+      }
+
+      for (const [id, object] of this.objects)
+        if (!visible.has(id)) {
+          this.actors.remove(object);
+          const pool = this.pool.get(object.userData.kind) || [];
+          pool.push(object);
+          this.pool.set(object.userData.kind, pool);
+          this.objects.delete(id);
+        }
+
+      this.coins.count = coinCount;
+      this.coins.instanceMatrix.needsUpdate = true;
+
+      if (color !== this.lastColor) {
+        this.runner.jacket.color.set(color);
+        this.lastColor = color;
+      }
+
+      const jumpVal = jumpHeight(state.jump);
+      const isSlide = state.slide > 0;
+      const laneDelta = state.lane - state.visualLane;
+
+      // Match the animation to gameplay without adding another world-facing rotation.
+      if (moving && state.lives < this.lastLives) this.hitAnimationRemaining = 0.45;
+      this.lastLives = state.lives;
+      if (moving) this.hitAnimationRemaining = Math.max(0, this.hitAnimationRemaining - dt);
+      if (this.customRunner) {
+        const actions = this.customRunner.actions;
+        let desired: RunnerAction = 'run';
+        if (isSlide && actions.slide) desired = 'slide';
+        else if (state.jump > 0) desired = actions.flip ? 'flip' : 'jump';
+        else if (this.hitAnimationRemaining > 0 && actions.hit) desired = 'hit';
+        updateRunnerAnimation(this.customRunner, desired, dt, moving, pace);
+        this.customRunner.group.position.y = jumpVal * 1.55;
+        this.customRunner.group.rotation.z = -laneDelta * 0.35;
+        this.renderer.domElement.dataset.runnerAction = this.customRunner.currentAction;
+      }
+
+      // Articulated runner animations
+      this.animatePerson(this.runner, clock, pace, moving, jumpVal, isSlide, false, 0);
+      this.runner.group.position.set(runnerWorldX, 0, 0);
+
+      // Subway Surfers signature body banking into lane changes
+      this.runner.body.rotation.z = -laneDelta * 0.38;
+      this.runner.group.rotation.y = RUNNER_FORWARD_YAW + laneDelta * 0.28;
+      this.runner.group.visible = !this.preview && !(state.invincible > 0 && Math.floor(clock * 12) % 2 === 0);
+
+      // Particles: Jump landing puff
+      if (this.prevJump > 0.05 && jumpVal <= 0.05) {
+        this.emitDust(runnerWorldX, 0, 0, 8, '#ffffff', 1.8);
+      }
+      this.prevJump = jumpVal;
+
+      // Particles: Slide friction smoke/sparks
+      if (isSlide && moving && clock - this.lastEmitTime > 0.05) {
+        this.emitDust(runnerWorldX + (Math.random() - 0.5) * 0.3, 0.05, 0.2, 2, '#ffa040', 0.8);
+        this.lastEmitTime = clock;
+      }
+
+      // Particles: Lane change skid dust
+      if (Math.abs(laneDelta) > 0.35 && moving && clock - this.lastEmitTime > 0.08) {
+        this.emitDust(runnerWorldX, 0.02, 0.1, 2, '#d0e0e8', 0.6);
+        this.lastEmitTime = clock;
+      }
+      this.updateParticles(dt);
+
+      // Obstacle hits permanently shorten the gap for this run. The final hit
+      // gets a short animated catch before the results overlay is shown.
+      const caught = state.ended && state.lives <= 0;
+      const catchAnimating = caught && this.monsterCatchTime < CATCH_REVEAL_MS / 1000;
+      const chaseMoving = !paused && (moving || catchAnimating);
+      this.monster.visible = !this.preview && state.lives < 3;
+      if (state.lives >= 3) {
+        this.monsterGap = INITIAL_CHASE_GAP;
+        this.monsterCatchTime = 0;
+      } else if (chaseMoving) {
+        this.monsterGap = advanceChase(this.monsterGap, state.lives, dt);
+        this.monsterX = THREE.MathUtils.lerp(this.monsterX, runnerWorldX, 1 - Math.exp(-10 * dt));
+        if (caught) this.monsterCatchTime += dt;
+      }
+      this.monster.position.set(this.monsterX, 0, this.monsterGap);
+      this.monster.rotation.y = RUNNER_FORWARD_YAW;
+      if (chaseMoving && this.monster.visible) {
+        this.monsterCrawl?.setEffectiveTimeScale(1 + (pace - 1) * .24 + (3 - state.lives) * .12);
+        this.monsterMixer?.update(dt);
+        this.monsterFallback.children.forEach((leg, index) => {
+          if (leg.userData.crawlLeg) leg.rotation.x = Math.sin(clock * 14 + index * 2) * .25;
+        });
+      }
+      this.renderer.domElement.dataset.chaserGap = this.monsterGap.toFixed(2);
+      this.renderer.domElement.dataset.chaserVisible = String(this.monster.visible);
+
+      // Subway Surfers Dynamic Follow Camera with Speed FOV
+      const bob = moving ? Math.sin(clock * 9) * 0.015 : 0;
+      const targetCamX = (state.visualLane - 1) * (LANE_WIDTH * 0.72) + (shake ? Math.sin(clock * 90) * shake * 0.15 : 0);
+      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, 0.16);
+
+      const targetCamY = isSlide ? 2.5 + bob : 3.12 + jumpVal * 0.35 + bob;
+      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetCamY, 0.18);
+
+      const baseDistance = Math.max(7.2, 2.35 / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect));
+      this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, baseDistance, 0.1);
+
+      // Speed FOV scaling (gives peripheral rush as game accelerates)
+      const targetFov = 59 + Math.min(pace - 1, 2.5) * 6.2;
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 0.05);
+      this.camera.updateProjectionMatrix();
+
+      // Camera banking roll on lane change
+      const targetRoll = -laneDelta * 0.026;
+      this.camera.rotation.z = THREE.MathUtils.lerp(this.camera.rotation.z, targetRoll, 0.14);
+
+      // LookAt target follows player's path
+      const lookAtX = (state.visualLane - 1) * (LANE_WIDTH * 0.8);
+      const lookAtY = 1.35 + jumpVal * 0.15;
+      this.camera.lookAt(lookAtX, lookAtY, -14);
+
+      if (this.preview) {
+        this.camera.position.set(0.2, 2.4, 6);
+        this.camera.lookAt(0, 1.9, -25);
+        this.camera.rotation.z = 0;
+      }
+
+      const fog = this.scene.fog as THREE.Fog;
+      fog.color.set(this.office.visible ? '#bdc7c7' : '#c2dfed');
+      fog.near = this.office.visible ? 28 : 42;
+      fog.far = this.office.visible ? 90 : 125;
+      (this.scene.background as THREE.Color).copy(fog.color);
+    } else {
+      this.camera.position.set(9 + Math.sin(clock * 0.13) * 0.4, 5.1, 15);
+      this.camera.lookAt(-0.5, 3, -0.6);
+      this.camera.rotation.z = 0;
+      (this.scene.fog as THREE.Fog).color.set('#d6e1e3');
+      this.scene.background = new THREE.Color('#d6e1e3');
+    }
+
+    this.renderer.render(this.scene, this.camera);
+    this.rendered++;
+
+    if (now - this.lastStats > 1000) {
+      this.renderer.domElement.dataset.drawCalls = String(this.renderer.info.render.calls);
+      this.renderer.domElement.dataset.scene = this.view;
+      this.lastStats = now;
+    }
+    if (this.qualityCheck === 0) this.qualityCheck = now;
+    if (now - this.qualityCheck > 5000) {
+      const fps = (this.rendered * 1000) / (now - this.qualityCheck);
+      if (fps < 35 && this.renderer.getPixelRatio() > 1) {
+        this.renderer.setPixelRatio(1);
+        this.resize(this.width, this.height);
+      }
+      this.rendered = 0;
+      this.qualityCheck = now;
+    }
+  }
+
+  // Full articulated skeletal animation for running, parkour jump, baseball slide, and guard lunges
+  private animatePerson(
+    person: Person,
+    time: number,
+    pace: number,
+    running: boolean,
+    jump: number,
+    slide: boolean,
+    isGuard: boolean,
+    danger = 0
+  ) {
+    if (slide) {
+      // Baseball street slide pose
+      person.body.position.y = 0.22;
+      person.body.scale.set(1, 0.85, 1);
+      person.body.rotation.x = -0.65;
+      person.head.rotation.x = 0.45;
+
+      // Front leg extended straight out
+      person.leftLeg.rotation.set(1.4, 0, 0);
+      person.leftShin.rotation.set(0, 0, 0);
+
+      // Back leg tucked underneath
+      person.rightLeg.rotation.set(0.3, 0.2, 0);
+      person.rightShin.rotation.set(-1.4, 0, 0);
+
+      // Arms skimming the ground to balance
+      person.leftArm.rotation.set(-0.5, 0, -0.4);
+      person.leftForearm.rotation.set(0.4, 0, 0);
+      person.rightArm.rotation.set(0.4, 0, 0.4);
+      person.rightForearm.rotation.set(0.3, 0, 0);
+
+      // Elongated slide contact shadow
+      person.shadow.scale.set(1.15, 1.55, 1);
+      (person.shadow.material as THREE.MeshBasicMaterial).opacity = 0.7;
+      return;
+    }
+
+    if (jump > 0) {
+      // Parkour vault jump pose
+      person.body.position.y = jump * 1.55;
+      person.body.scale.set(1, 1, 1);
+      person.body.rotation.x = -0.22;
+      person.head.rotation.x = 0.15;
+
+      // Knees pulled up tight to clear barriers
+      person.leftLeg.rotation.set(1.1, 0, 0.1);
+      person.leftShin.rotation.set(-1.35, 0, 0);
+
+      person.rightLeg.rotation.set(0.85, 0, -0.1);
+      person.rightShin.rotation.set(-1.15, 0, 0);
+
+      // Arms flared back for balance
+      person.leftArm.rotation.set(-0.7, 0, -0.4);
+      person.leftForearm.rotation.set(0.75, 0, 0);
+      person.rightArm.rotation.set(-0.7, 0, 0.4);
+      person.rightForearm.rotation.set(0.75, 0, 0);
+
+      // Shadow scales down and fades as character jumps high
+      const shadowScale = Math.max(0.32, 1.0 - jump * 0.48);
+      person.shadow.scale.set(shadowScale, shadowScale, 1);
+      (person.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.18, 0.65 - jump * 0.52);
+      return;
+    }
+
+    // Athletic running cycle
+    person.body.scale.set(1, 1, 1);
+    const speedRatio = Math.min(pace, 2.2);
+    const cycle = running ? time * 14.5 * speedRatio : 0;
+    const bounce = running ? Math.abs(Math.sin(cycle)) * 0.065 : 0;
+    person.body.position.y = bounce;
+
+    person.body.rotation.x = running ? -0.16 - (speedRatio - 1) * 0.05 : 0;
+    person.body.rotation.y = running ? Math.sin(cycle) * 0.08 : 0;
+    person.head.rotation.x = running ? 0.12 : 0;
+
+    const thighSwing = running ? Math.sin(cycle) * 0.88 : 0;
+    person.leftLeg.rotation.set(thighSwing, 0, 0);
+    person.rightLeg.rotation.set(-thighSwing, 0, 0);
+
+    // Knee bends backwards when foot kicks up behind
+    person.leftShin.rotation.set(thighSwing < 0 ? -Math.abs(thighSwing) * 1.35 : 0, 0, 0);
+    person.rightShin.rotation.set(-thighSwing < 0 ? -Math.abs(-thighSwing) * 1.35 : 0, 0, 0);
+
+    if (isGuard && danger >= 2) {
+      // Guard lunges with an aggressive grab on last life!
+      person.leftArm.rotation.set(-thighSwing * 0.8, 0, 0);
+      person.leftForearm.rotation.set(0.6, 0, 0);
+      person.rightArm.rotation.set(1.55 + Math.sin(time * 8) * 0.25, 0, -0.15);
+      person.rightForearm.rotation.set(0.3, 0, 0);
+      person.body.rotation.x = -0.32;
+    } else {
+      person.leftArm.rotation.set(-thighSwing * 0.82, 0, 0);
+      person.leftForearm.rotation.set(0.55 + Math.abs(thighSwing) * 0.35, 0, 0);
+      person.rightArm.rotation.set(thighSwing * 0.82, 0, 0);
+      person.rightForearm.rotation.set(0.55 + Math.abs(thighSwing) * 0.35, 0, 0);
+    }
+
+    // Floor shadow
+    person.shadow.scale.set(1, 1, 1);
+    (person.shadow.material as THREE.MeshBasicMaterial).opacity = 0.65;
+  }
+}

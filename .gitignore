@@ -1,0 +1,21 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+!.env.example
+*.log
+
+# Local references, screenshots and original model downloads.
+# Prepared glTF, bin and textures in public/models ARE versioned.
+references/
+artifacts/
+*.fbx
+
+# Hosting/editor state and operating-system files.
+.vercel/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

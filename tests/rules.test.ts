@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED } from '../src/rules.ts';
+
+test('speed increases, caps, and distance integrates both ramp and capped speed', () => {
+  assert.equal(speedAt(0),18);
+  assert.ok(speedAt(60)>speedAt(20));
+  assert.equal(speedAt(10000),MAX_SPEED);
+  assert.equal(distanceAt(10),190);
+  assert.ok(Math.abs(distanceAt(226)-distanceAt(225)-MAX_SPEED)<0.001);
+});
+test('every generated wave leaves a clear lane at every difficulty', () => {
+  let seed=42;
+  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const state=freshRun();
+  for(let i=0;i<3000;i++){
+    state.elapsed=i/5;
+    const wave=makeWave(state,random);
+    const blocked=new Set(wave.filter(e=>e.kind!=='coin').map(e=>e.lane));
+    assert.ok(blocked.size<3);
+    assert.ok(wave.filter(e=>e.kind==='coin').every(e=>!blocked.has(e.lane)));
+  }
+});
+test('jump and slide only avoid their matching obstacles', () => {
+  assert.equal(avoids('barrier',.45,0),true);
+  assert.equal(avoids('barrier',0,0),false);
+  assert.equal(avoids('firewall',0,.5),true);
+  assert.equal(avoids('fraud',.45,.5),false);
+  assert.equal(avoids('bug',.45,.5),false);
+});
+test('collision crossing cannot be skipped; invulnerability avoids double punishment', () => {
+  const state=freshRun();state.spawnIn=999;
+  state.entities=[{id:1,lane:1,z:6.2,kind:'bug',checked:false},{id:2,lane:1,z:6.3,kind:'fraud',checked:false}];
+  const events=stepRun(state,.05);
+  assert.equal(events.hit,true);assert.equal(state.lives,2);assert.equal(state.entities.filter(e=>e.checked).length,2);
+  stepRun(state,.05);assert.equal(state.lives,2);
+});
+test('coins count once and frame rate does not change distance', () => {
+  const state=freshRun();state.spawnIn=999;
+  state.entities=[{id:1,lane:1,z:6.1,kind:'coin',checked:false}];
+  stepRun(state,.05);stepRun(state,.05);assert.equal(state.coins,1);
+  const a=freshRun(),b=freshRun();a.spawnIn=b.spawnIn=999;
+  for(let i=0;i<600;i++)stepRun(a,1/60);
+  for(let i=0;i<300;i++)stepRun(b,1/30);
+  assert.ok(Math.abs(a.distance-b.distance)<.001);
+  assert.equal(scoreFor(100.4,2),300);
+});

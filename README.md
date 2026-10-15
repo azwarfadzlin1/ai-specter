@@ -1,0 +1,94 @@
+# Fraud Run — Fiuu AI Spectre
+
+A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D office based on supplied Fiuu reference photos and an exterior video. Dodge bugs and fraud traps, jump barriers, slide under firewalls, collect payment tokens, and stay ahead of the crawl monster. Speed increases throughout a run, from 1× to 3.5×. Three hits end the chase. Runs have a ten-minute maximum.
+
+## Fiuu office environment
+
+Choose **Inside Fiuu HQ** or **Outside · Blue Walkway** under **Choose your trail** before starting a run. Both are playable endless routes with the same speed, obstacles, controls and scoring. The shared leaderboard combines both routes. **Explore office** and **Explore outside** preview and select a route; **See entrance** previews the front doors. **Back to game** returns to the menu on the selected route. The routes are separate choices, not a continuous transition through the front door.
+
+The office uses the reference's grey carpet tile pattern, white chairs, cream bench desks, orange drawer pedestals, glass partition and suspended strip lights. The entrance uses blue signage with green trim, glass double doors and black handles, plus the video's blue upper floors, red facade fins and blue walkway railing. Geometry and signage are stylized approximations, not measured architectural models or a supplied official vector logo. The aisle is widened for three-lane gameplay; the desks and chairs are scenery outside the collision lanes.
+
+The bench desks have separate tabletops, centre dividers, metal legs and orange drawer units offset from the seating positions. Chairs face the desks across a clear gap and have framed mesh backs. Suspended Fiuu logo boards repeat every 24 metres above the office route. The outdoor route extends the video's blue pavement and railings between two rows of blue buildings with red vertical fins, glazed windows, shopfronts and covered side paths. This is a procedural interpretation from the references, not a photogrammetry scan or video-textured reconstruction.
+
+Repeated furniture is batched and instanced along recycled eight-metre sections. The renderer caps device pixel ratio and reduces it on slower rendering. No per-frame model downloads or generated assets are needed. If WebGL cannot initialize, the previous 2D runner remains available as a fallback. A lost WebGL context pauses the run and displays a reload notice. Performance still needs testing on actual target phones.
+
+The player uses the supplied skinned Leonard character, prepared from the five Mixamo FBX source files as a single glTF rig with run, slide, jump, flip, and hit clips. Leonard faces down the trail through one container rotation. Animations freeze when paused and reset between runs. Original diffuse, hair, and normal textures are retained at 1024px. An optional selfie patch is visible only when a portrait has been selected; it is not a reconstructed 3D face. The guard has been replaced by the supplied Warrok crawl monster with its original skin. It appears after the first obstacle hit, advances further after the second, and catches the runner after the third, with an 800ms catch reveal before results. If a model cannot load, the fallback is a procedural creature rather than a human guard. See `public/models/README.md` for asset preparation and orientation details.
+
+Reference photos and extracted video frames are kept in `references/`, not copied into the production build. Development serving denies access to this folder and the SQLite data folder.
+
+## Run locally
+
+Requires Node.js 24 or later. From this folder:
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+Open **http://localhost:5173**. The terminal also prints this computer's LAN addresses. The **Play on your phone** button shows a QR code. Phones must be on the same network, and Windows Firewall / Wi-Fi policies must permit access to port 5173. A LAN address is not accessible over mobile data.
+
+After the initial installation, you can also double-click **Start-Game.cmd**. Keep its terminal window open while playing.
+
+## Controls
+
+| Action | Phone | Keyboard |
+| --- | --- | --- |
+| Change lane | Swipe left/right or touch buttons | Left/right or A/D |
+| Jump a barrier | Swipe up or Jump button | Up, W, or Space |
+| Slide under a firewall | Swipe down or Slide button | Down or S |
+| Pause | Pause button | P or Escape |
+
+The game pauses when its browser tab loses focus. Jumping does not avoid bugs or fraud traps. Every obstacle wave has at least one clear lane. Points = floor(distance × 2) + tokens × 50. The best run per normalized name counts for ranking; equal scores share the same reported rank, ordered by first achieved on the board. Names identify score histories without a login: anyone entering the same name shares its scores.
+
+## Shared leaderboard
+
+The Node server stores runs in SQLite at `data/fraud-run.sqlite` by default. All devices using this server share the board; scores survive restarts. Do not delete `data/` if you want to keep local scores. For hosted Supabase scores, follow [supabase/README.md](supabase/README.md) and run [supabase/setup.sql](supabase/setup.sql). Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`, then restart. The event display is **http://localhost:5173/?display=leaderboard**, updating every five seconds.
+
+Submission uses single-use server-issued run tokens, server-calculated scores, duration/distance plausibility checks, request limits, and input validation. Retrying a successfully saved token returns the original result without creating a duplicate run. Validation is not fully authoritative: a modified browser can fabricate plausible gameplay. Scores are tied to normalized names across browsers and devices (`Azwar`, `azwar`, and ` azwar ` share one history). A different name selects another history; old scores remain. The browser remembers the last name used. No email, password or Supabase Auth setup is required. Existing SQLite runs are regrouped by name without deleting them; they are not automatically uploaded to Supabase.
+
+## Selfie and AI avatars
+
+**Available immediately:** select runner colours, upload/take a selfie, and use the portrait as the runner's head. Selfies and generated portraits are retained only in the browser's local storage, not the leaderboard database. Use **Use default character**, then **Save my runner** to remove a portrait. The square crop uses the centre of the image.
+
+**Optional AI generation:** copy `.env.example` to `.env`, set `OPENAI_API_KEY` and `AVATAR_ACCESS_CODE`, then restart the server. Model defaults to `gpt-image-1.5`, configurable via `OPENAI_IMAGE_MODEL`. API billing and image-model access are required. The UI is disabled until both key and passcode exist. Players must upload a selfie, give explicit consent, and enter the event passcode. The backend sends the selfie to OpenAI's Images Edits API, returns the generated portrait, and does not save either image to disk. Generation is rate-limited, with one request at a time and ten requests per network IP per UTC day; this limit may be shared by attendees behind the same NAT. Failed provider requests count toward that quota. The key is never included in the browser bundle.
+
+API implementation reference: https://developers.openai.com/api/reference/resources/images/methods/edit
+
+AI avatar generation has not been live-tested without an API key. The core runner currently uses procedural game logic; AI is the optional personalized avatar feature. Character bodies are preset animations, with the portrait composited on top.
+
+## Build, check, deploy
+
+```powershell
+npm.cmd run build
+npm.cmd test
+npm.cmd start
+```
+
+`build` type-checks TypeScript and builds the frontend into `dist/`. `start` serves that build and the API on the same port. This is a **Node app with persistent storage**, not a static-only website. Host it with a persistent writable disk or move the database to a hosted service before using ephemeral/serverless hosting. Set `PORT`, `DATA_DIR`, and `PUBLIC_URL` for the deployment. HTTPS public hosting lets players join over mobile data; the QR then uses `PUBLIC_URL`. Deployment and a public URL are not configured yet.
+
+## GitHub and continuous integration
+
+The `Game CI` GitHub Actions workflow runs on pushes, pull requests, and manual dispatch. It uses Node.js 24, installs the lockfile with `npm ci`, type-checks/builds, then runs the tests. Build runs first because HTTP integration tests check production assets in `dist/`. CI uses temporary local databases and does not need Supabase credentials or write to the event leaderboard.
+
+Prepared runtime models, textures and animation packages are committed. Original FBX downloads, office reference media, screenshots, local databases, `.env` files, and hosting/editor state stay local. Keep original model downloads separately if you need to regenerate model packages; cloning this repository is sufficient to run, build and test the game. Copy `.env.example` to `.env` for local configuration.
+
+GitHub CI validates changes; it does not yet deploy the game. Connecting the repository to Vercel for deployment requires adapting the Node API entry point, adding server-side Supabase environment variables there, and verifying the hosted game before attaching the subdomain.
+
+## Project map
+
+- `src/rules.ts` — acceleration, fair obstacle waves, collisions, scoring. Shared with server validation.
+- `src/game.ts` — game loop, touch/keyboard input, 2D fallback.
+- `src/office-scene.ts` — Three.js office/exterior geometry, instanced furniture, Leonard loader, characters and obstacles.
+- `src/runner-model.ts` — shared facing convention, root-motion cleanup, and animation playback.
+- `src/model-config.ts` — active character roles, canonical source folders and runtime URLs.
+- `src/chase.ts` — monster gap, smoothing and catch reveal timing.
+- `assets/source/` — organized source copies for Xbot, Leonard and the crawl monster.
+- `scripts/prepare-leonard.mjs`, `scripts/prepare-monster.mjs` — preparation commands using the shared model pipeline.
+- `src/main.ts` — menus, HUD, leaderboard, avatars, QR joining.
+- `src/style.css` — responsive desktop/mobile layout.
+- `server/index.mjs` — HTTP server, run validation, optional AI avatar endpoint.
+- `server/score-store.mjs` — local SQLite or hosted Supabase scores and run sessions.
+- `supabase/` — shared database setup SQL and connection instructions.
+- `tests/` — gameplay invariants and HTTP/database integration tests.
+
+The frontend uses TypeScript, Vite, Three.js, and a Canvas 2D fallback. Google Fonts improves typography when online; system fonts are the fallback. The environment is created locally in code; Leonard uses the supplied model and skin textures. Production builds include the prepared model and exclude the large FBX source downloads.
