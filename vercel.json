@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "regions": ["sin1"],
+  "functions": {
+    "api/**/*.mjs": {
+      "maxDuration": 60,
+      "excludeFiles": "{public/**,dist/**,assets/**,references/**,artifacts/**,tests/**,data/**,.env*}"
+    }
+  }
+}

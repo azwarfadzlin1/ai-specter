@@ -72,7 +72,9 @@ The `Game CI` GitHub Actions workflow runs on pushes, pull requests, and manual 
 
 Prepared runtime models, textures and animation packages are committed. Original FBX downloads, office reference media, screenshots, local databases, `.env` files, and hosting/editor state stay local. Keep original model downloads separately if you need to regenerate model packages; cloning this repository is sufficient to run, build and test the game. Copy `.env.example` to `.env` for local configuration.
 
-GitHub CI validates changes; it does not yet deploy the game. Connecting the repository to Vercel for deployment requires adapting the Node API entry point, adding server-side Supabase environment variables there, and verifying the hosted game before attaching the subdomain.
+GitHub CI validates changes. To deploy with Vercel, import this repository with preset **Vite** and root directory **./**. `vercel.json` sets install command `npm ci`, build command `npm run build`, output directory `dist`, and the Singapore function region. Use Node.js **24.x**. Add server-only environment variables `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from local `.env` before deploying. Do not add `VITE_` or `NEXT_PUBLIC_` prefixes to the secret.
+
+The files under `api/` expose the existing game API as Vercel Functions; Vercel serves the built game/models separately. Cloud functions require Supabase and never fall back to a writable local database. The phone QR automatically uses the public request hostname; optionally set `PUBLIC_URL` once the custom domain is attached. No root-domain or DNS changes are needed until the Vercel URL works. After deployment verify `/api/config`, `/api/leaderboard`, and saving/retrying a run, then test from mobile data. Future pushes to the connected production branch trigger Vercel deployments; GitHub CI and Vercel builds run separately, so deployment is not gated on the GitHub check by this configuration.
 
 ## Project map
 
@@ -88,6 +90,7 @@ GitHub CI validates changes; it does not yet deploy the game. Connecting the rep
 - `src/style.css` — responsive desktop/mobile layout.
 - `server/index.mjs` — HTTP server, run validation, optional AI avatar endpoint.
 - `server/score-store.mjs` — local SQLite or hosted Supabase scores and run sessions.
+- `api/`, `server/vercel-handler.mjs`, `vercel.json` — Vercel API entry points and deployment settings.
 - `supabase/` — shared database setup SQL and connection instructions.
 - `tests/` — gameplay invariants and HTTP/database integration tests.
 

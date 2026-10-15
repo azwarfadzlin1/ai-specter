@@ -10,6 +10,9 @@ import { createScoreStore } from './score-store.mjs';
 
 export async function createApp(options = {}) {
   const root = fileURLToPath(new URL('../', import.meta.url));
+  if (options.serverless && !(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY)) {
+    throw new Error('Set SUPABASE_URL and SUPABASE_SECRET_KEY in Vercel environment variables.');
+  }
   const dataDir = resolve(options.dataDir ?? process.env.DATA_DIR ?? resolve(root, 'data'));
   const store = createScoreStore({ dataDir,
     url: options.supabaseUrl ?? process.env.SUPABASE_URL,
@@ -31,6 +34,16 @@ export async function createApp(options = {}) {
   }
   async function body(req, max = 2_000_000) {
     if (!req.headers['content-type']?.startsWith('application/json')) throw Object.assign(new Error('Expected JSON.'), { status: 415 });
+    // Vercel may supply a parsed body after reading the request stream.
+    if ('body' in req) {
+      let parsed;
+      try { parsed = req.body; } catch { throw Object.assign(new Error('Invalid JSON.'), { status: 400 }); }
+      if (parsed !== undefined) {
+        if (Buffer.byteLength(JSON.stringify(parsed)) > max) throw Object.assign(new Error('Image or request is too large.'), { status: 413 });
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Buffer.isBuffer(parsed)) throw Object.assign(new Error('Invalid JSON.'), { status: 400 });
+        return parsed;
+      }
+    }
     let size = 0; const chunks = [];
     for await (const chunk of req) {
       size += chunk.length;
@@ -43,17 +56,19 @@ export async function createApp(options = {}) {
   function bad(message) { throw Object.assign(new Error(message), { status: 400 }); }
   const validId = id => typeof id === 'string' && /^[a-f\d-]{36}$/i.test(id);
   async function api(req, res, path) {
-    const ip = req.socket.remoteAddress ?? 'unknown';
+    const ip = (options.serverless ? req.headers['x-forwarded-for']?.split(',')[0]?.trim() : undefined) || req.socket.remoteAddress || 'unknown';
+    const publicHost = options.serverless ? (req.headers['x-forwarded-host'] || req.headers.host) : req.headers.host;
     limit(ip, 'all', 180, 60000);
-    if (req.method === 'POST' && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
+    if (req.method === 'POST' && req.headers.origin && new URL(req.headers.origin).host !== publicHost) {
       return json(res, 403, { error: 'Requests must come from the game.' });
     }
     if (path === '/api/config' && req.method === 'GET') {
       const address = Object.values(networkInterfaces()).flat().find(a => a && a.family === 'IPv4' && !a.internal)?.address;
       const port = server.address()?.port ?? 5173;
+      const publicUrl = process.env.PUBLIC_URL || (options.serverless ? `https://${publicHost}` : '');
       return json(res, 200, { aiEnabled: Boolean(process.env.OPENAI_API_KEY && process.env.AVATAR_ACCESS_CODE),
-        joinUrl: process.env.PUBLIC_URL || (address ? `http://${address}:${port}` : `http://localhost:${port}`),
-        public: Boolean(process.env.PUBLIC_URL) });
+        joinUrl: publicUrl || (address ? `http://${address}:${port}` : `http://localhost:${port}`),
+        public: Boolean(publicUrl) });
     }
     if (path === '/api/leaderboard' && req.method === 'GET') return json(res, 200, await store.board());
     if (path === '/api/player' && req.method === 'GET') {
@@ -128,7 +143,7 @@ export async function createApp(options = {}) {
   }
   let vite;
   const production = options.production ?? process.argv.includes('--production');
-  const server = createServer(async (req, res) => {
+  const handle = async (req, res) => {
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
       res.setHeader('Referrer-Policy', 'same-origin');
@@ -150,7 +165,8 @@ export async function createApp(options = {}) {
       else res.end();
       if (!error.status) console.error(error.message);
     }
-  });
+  };
+  const server = createServer(handle);
   if (!production) {
     const { createServer: createViteServer } = await import('vite');
     vite = await createViteServer({ root, server: {
@@ -158,7 +174,7 @@ export async function createApp(options = {}) {
       fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**', '**/references/**', '**/assets/source/**'] }
     }, appType: 'spa' });
   }
-  return { server, db, storage: store.kind, close: async () => { await vite?.close(); await new Promise(r => server.close(r)); store.close(); } };
+  return { server, handle, db, storage: store.kind, close: async () => { await vite?.close(); if (server.listening) await new Promise(r => server.close(r)); store.close(); } };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
