@@ -8,6 +8,7 @@
   "functions": {
     "api/**/*.mjs": {
       "maxDuration": 60,
+      "includeFiles": "server/generated/**",
       "excludeFiles": "{public/**,dist/**,assets/**,references/**,artifacts/**,tests/**,data/**,.env*}"
     }
   }

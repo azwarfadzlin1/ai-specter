@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { playerNameKey } from '../src/player-name.ts';
+import { playerNameKey } from './generated/player-name.mjs';
 
 export function createScoreStore({ dataDir, url, secret, fetcher = fetch }) {
   if (Boolean(url) !== Boolean(secret)) throw new Error('Set both SUPABASE_URL and SUPABASE_SECRET_KEY, or leave both empty for local scores.');

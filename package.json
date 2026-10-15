@@ -7,10 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env server/index.mjs",
-    "build": "tsc --noEmit && vite build",
-    "start": "node --env-file-if-exists=.env server/index.mjs --production",
-    "test": "node --test tests/*.test.*",
+    "prepare:server": "node scripts/prepare-server.mjs",
+    "dev": "npm run prepare:server && node --env-file-if-exists=.env server/index.mjs",
+    "build": "npm run prepare:server && tsc --noEmit && vite build",
+    "start": "npm run prepare:server && node --env-file-if-exists=.env server/index.mjs --production",
+    "test": "npm run prepare:server && node --test tests/*.test.*",
     "prepare:leonard": "node scripts/prepare-leonard.mjs",
     "prepare:monster": "node scripts/prepare-monster.mjs"
   },

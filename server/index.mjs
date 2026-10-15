@@ -4,8 +4,8 @@ import { existsSync, statSync, createReadStream } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
-import { distanceAt, scoreFor, MAX_RUN_SECONDS } from '../src/rules.ts';
-import { cleanPlayerName, playerNameKey } from '../src/player-name.ts';
+import { distanceAt, scoreFor, MAX_RUN_SECONDS } from './generated/rules.mjs';
+import { cleanPlayerName, playerNameKey } from './generated/player-name.mjs';
 import { createScoreStore } from './score-store.mjs';
 
 export async function createApp(options = {}) {

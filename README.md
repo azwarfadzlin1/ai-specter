@@ -68,6 +68,8 @@ npm.cmd start
 
 ## GitHub and continuous integration
 
+`npm run build`, `dev`, `start`, and `test` first compile the shared TypeScript rules/name helpers into `server/generated/*.mjs` using `scripts/prepare-server.mjs`. Server imports use those explicit JavaScript paths: Vercel's TypeScript packaging otherwise renames `.ts` files without updating imports in `.mjs` modules. Generated helpers stay out of Git and are rebuilt from the same frontend sources; no scoring constants are maintained twice. A deployment-package test starts the API without the original TypeScript files or frontend dependencies.
+
 The `Game CI` GitHub Actions workflow runs on pushes, pull requests, and manual dispatch. It uses Node.js 24, installs the lockfile with `npm ci`, type-checks/builds, then runs the tests. Build runs first because HTTP integration tests check production assets in `dist/`. CI uses temporary local databases and does not need Supabase credentials or write to the event leaderboard.
 
 Prepared runtime models, textures and animation packages are committed. Original FBX downloads, office reference media, screenshots, local databases, `.env` files, and hosting/editor state stay local. Keep original model downloads separately if you need to regenerate model packages; cloning this repository is sufficient to run, build and test the game. Copy `.env.example` to `.env` for local configuration.
