@@ -1,19 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS} from './rules.ts';
 
 export const BLOCKER_ASSETS = {
-  firewall: '/models/blocker/firewall.glb',
-  fraud: '/models/blocker/fraud_trap.glb',
+  guardrail:'/models/blocker/guardrail-section-68c3c4.glb',
+  mine:'/models/blocker/space-mine-3a1654.glb',
+  cone:'/models/blocker/traffic-cone-247748.glb',
   coin: '/models/blocker/fiuu_coin.glb'
 } as const;
 export type BlockerModel = keyof typeof BLOCKER_ASSETS;
-
-// The same supplied laser asset becomes a low jump hurdle without another download.
-export function lowFirewall(firewall: THREE.Group) {
-  const hurdle=firewall.clone();
-  hurdle.name='barrier';hurdle.scale.y=.75/2.2;
-  return hurdle;
-}
 
 export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
   model.updateMatrixWorld(true);
@@ -25,7 +20,8 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
     model.position.sub(centre);group.add(model);group.scale.setScalar(scale);
   } else {
     model.position.sub(new THREE.Vector3(centre.x,bounds.min.y,centre.z));group.add(model);
-    group.scale.set(1.35/size.x,(kind==='firewall'?2.2:1.5)/size.y,Math.min(1,.7/Math.max(size.z,.01)));
+    if(kind==='guardrail')group.scale.set(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,Math.min(1,.65/Math.max(size.z,.01)));
+    else group.scale.setScalar(Math.min(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,.75/Math.max(size.z,.01)));
   }
   group.updateMatrixWorld(true);
   // Collapse dozens of separate exported pieces into one draw per material.
@@ -34,7 +30,7 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
     if(!(child instanceof THREE.Mesh)||Array.isArray(child.material))return;
     let geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);
     if(geometry.index){const indexed=geometry;geometry=indexed.toNonIndexed();indexed.dispose();}
-    for(const attribute of Object.keys(geometry.attributes))if(!['position','normal','uv'].includes(attribute))geometry.deleteAttribute(attribute);
+    for(const attribute of Object.keys(geometry.attributes))if(!['position','normal','uv','color'].includes(attribute))geometry.deleteAttribute(attribute);
     if(!geometry.getAttribute('normal'))geometry.computeVertexNormals();
     if(!geometry.getAttribute('uv'))geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count*2),2));
     const list=batches.get(child.material)||[];list.push(geometry);batches.set(child.material,list);

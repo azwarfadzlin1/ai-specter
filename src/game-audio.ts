@@ -2,7 +2,8 @@ export const SOUND_ASSETS = {
   music:'/models/sound/videoplayback.weba',
   coin:'/models/sound/subway-surfers-coin-collect.mp3',
   crash:'/models/sound/subway-surfers-crash.mp3',
-  intro:'/models/sound/subway-surfers-huy.mp3'
+  intro:'/models/sound/subway-surfers-huy.mp3',
+  end:'/models/sound/endsound.weba'
 } as const;
 type Sound = keyof typeof SOUND_ASSETS;
 
@@ -17,6 +18,8 @@ export class GameAudio {
   private crashVoices=new Set<AudioBufferSourceNode>();
   private offset=0;
   private startedAt=0;
+  private coinStreak=0;
+  private lastCoin=-Infinity;
   private phase:'idle'|'intro'|'running'|'paused'='idle';
   private enabled:boolean;
   private report:(message:string)=>void;
@@ -55,12 +58,19 @@ export class GameAudio {
     else {void this.unlock();this.playMusic();}
   }
   beginIntro(){this.end();this.phase='intro';this.effect('intro',.85);}
-  start(){this.stopEffects();this.phase='running';this.playMusic();}
-  coin(){if(this.phase==='running')this.effect('coin',.7);}
-  crash(){if(this.phase==='running')this.effect('crash',.8);}
-  pause(){this.stopEffects();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
+  start(){this.stopEffects();this.resetCoinStreak();this.phase='running';this.playMusic();}
+  coin(){
+    if(!this.enabled||this.phase!=='running'||!this.context)return;
+    const now=this.context.currentTime;
+    this.coinStreak=now-this.lastCoin<=.9?Math.min(this.coinStreak+1,10):0;
+    this.lastCoin=now;this.effect('coin',.7,2**(this.coinStreak/12));
+  }
+  crash(){this.resetCoinStreak();if(this.phase==='running')this.effect('crash',.8);}
+  pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
-  end(allowCrashTail=false){this.phase='idle';this.pauseMusic();this.offset=0;this.stopEffects(allowCrashTail);}
+  end(allowCrashTail=false){this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
+  finish(){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.effect('end',.65);}
+  private resetCoinStreak(){this.coinStreak=0;this.lastCoin=-Infinity;}
   private playMusic(){
     const buffer=this.buffers.get('music');
     if(!this.enabled||this.phase!=='running'||this.music||!buffer||!this.context)return;
@@ -76,11 +86,11 @@ export class GameAudio {
     this.offset+=this.context.currentTime-this.startedAt;
     this.music.stop();this.music=null;
   }
-  private effect(name:Sound,volume:number){
+  private effect(name:Sound,volume:number,rate=1){
     const buffer=this.buffers.get(name);
     if(!this.enabled||!buffer||!this.context)return;
     const source=this.context.createBufferSource(),gain=this.context.createGain();
-    source.buffer=buffer;gain.gain.value=volume;source.connect(gain);gain.connect(this.master!);
+    source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=volume;source.connect(gain);gain.connect(this.master!);
     this.voices.add(source);
     if(name==='crash')this.crashVoices.add(source);
     source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();};

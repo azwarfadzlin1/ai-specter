@@ -1,12 +1,12 @@
 # Fraud Run — Fiuu AI Spectre
 
-A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D office based on supplied Fiuu reference photos and an exterior video. Dodge bugs and fraud traps, jump barriers, slide under firewalls, collect payment tokens, and stay ahead of the crawl monster. Speed increases throughout a run, from 1× to 3.5×. Three hits end the chase. Runs have a ten-minute maximum.
+A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D office based on supplied Fiuu reference photos and an exterior video. Jump or dodge guardrails, space mines and traffic cones, collect payment tokens, and stay ahead of the crawl monster. Speed increases throughout a run, from 1× to 3.5×. Three hits end the chase. Runs have a ten-minute maximum.
 
 ## Fiuu office environment
 
-The responsive arcade landing screen uses a live 3D neon office, lime/violet panels, rendered enemy thumbnails and the real leaderboard. **Let's Run** opens name/map setup before starting the countdown. Phone gameplay fills the dynamic viewport with safe-area-aware score, coins, speed and three shield indicators; pause and swipe controls remain available. The office's furnishings retain their layout with a dark palette and neon ceiling/floor strips. City scenery keeps its daylight materials.
+The responsive neon arcade screen uses the live 3D scene, rendered obstacle thumbnails and the shared leaderboard. Let's Run opens name/map setup before an upright monster reveal and countdown. Phone gameplay has safe-area-aware score, coins, speed, 3D heart icons and an accessible pause button. The original light office interior is preserved; City and Suburban Area are the other playable routes.
 
-Uploaded `public/models/blocker/` GLBs replace the procedural firewall, fraud trap and coins, with fallbacks if loading fails. Coins remain fixed to their lane and disappear only on collection or after passing out of view. Pickup requires horizontal contact at the runner crossing point; jumping above the coin misses it. The same rules apply to both maps. There is no magnetic attraction, proximity scaling or sideways coin swoop.
+The active blocker GLBs are guardrail-section, space-mine and traffic-cone, plus the Fiuu coin. Obstacle bounds and jump clearance are tested together. Coins stay in their lanes and require physical contact. Consecutive pickups rise in pitch; a pause, hit or gap resets the streak. The soundtrack loops during play, crash audio follows hits, and endsound.weba plays once at the end of a run.
 
 Choose **Inside Fiuu HQ** or **City · Commercial District** under **Choose your trail** before starting a run. Both are playable endless routes with the same speed, obstacles, controls and scoring. The shared leaderboard combines both routes. **Explore office** and **Explore city** preview and select a route; **See entrance** previews the front doors. **Back to game** returns to the menu on the selected route. The routes are separate choices, not a continuous transition through the front door.
 
@@ -41,7 +41,7 @@ After the initial installation, you can also double-click **Start-Game.cmd**. Ke
 | --- | --- | --- |
 | Change lane | Swipe left/right or touch buttons | Left/right or A/D |
 | Jump a barrier | Swipe up or Jump button | Up, W, or Space |
-| Slide under a firewall | Swipe down or Slide button | Down or S |
+| Slide / fast drop | Swipe down or Slide button | Down or S |
 | Pause | Pause button | P or Escape |
 
 The game pauses when its browser tab loses focus. Jumping does not avoid bugs or fraud traps. Every obstacle wave has at least one clear lane. Points = floor(distance × 2) + tokens × 50. The best run per normalized name counts for ranking; equal scores share the same reported rank, ordered by first achieved on the board. Names identify score histories without a login: anyone entering the same name shares its scores.

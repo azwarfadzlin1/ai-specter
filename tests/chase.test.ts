@@ -20,13 +20,13 @@ test('the model registry points to prepared runtime packages and names its optio
 test('each actual obstacle hit brings the monster closer; a cleared barrier does not',()=>{
   const state=freshRun();state.spawnIn=999;
   for(let hit=1;hit<=3;hit++){
-    state.invincible=0;state.entities=[{id:hit,lane:1,z:6.1,kind:'bug',checked:false}];
+    state.invincible=0;state.entities=[{id:hit,lane:1,z:6.1,kind:'mine',checked:false}];
     assert.equal(stepRun(state,.05).hit,true);
     assert.equal(state.lives,3-hit);
     assert.ok(chaseTarget(state.lives)<chaseTarget(state.lives+1));
   }
   assert.equal(state.ended,true);
-  const safe=freshRun();safe.jump=.45;safe.spawnIn=999;safe.entities=[{id:1,lane:1,z:6.1,kind:'barrier',checked:false}];
+  const safe=freshRun();safe.jump=.45;safe.spawnIn=999;safe.entities=[{id:1,lane:1,z:6.1,kind:'guardrail',checked:false}];
   assert.equal(stepRun(safe,.05).hit,false);assert.equal(chaseTarget(safe.lives),INITIAL_CHASE_GAP);
 });
 test('the creature closes smoothly, freezes on pause, and reaches the runner during catch reveal',()=>{

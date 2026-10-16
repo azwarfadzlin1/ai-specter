@@ -2,7 +2,9 @@ export const BASE_SPEED = 18;
 export const ACCELERATION = 0.2;
 export const MAX_SPEED = 63;
 export const MAX_RUN_SECONDS = 600;
-export type ObstacleKind = 'bug' | 'fraud' | 'barrier' | 'firewall' | 'coin';
+export const OBSTACLE_HEIGHTS={guardrail:.72,mine:.62,cone:.72} as const;
+export const OBSTACLE_WIDTHS={guardrail:1.35,mine:.6,cone:.46} as const;
+export type ObstacleKind = keyof typeof OBSTACLE_HEIGHTS | 'coin';
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
   elapsed: number; distance: number; coins: number; lives: number; lane: number;
@@ -21,12 +23,12 @@ export function freshRun(): RunState {
     jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
-export function avoids(kind: ObstacleKind, jump: number, slide: number) {
-  return kind === 'coin' || (kind === 'barrier' && jumpHeight(jump) > 0.36) || (kind === 'firewall' && slide > 0);
+export function avoids(kind: ObstacleKind, jump: number, _slide: number) {
+  return kind === 'coin' || jumpHeight(jump)*1.55 > OBSTACLE_HEIGHTS[kind]+.08;
 }
 export function makeWave(state: RunState, random = Math.random): Entity[] {
   const safe = Math.floor(random() * 3);
-  const kinds: ObstacleKind[] = state.elapsed < 12 ? ['fraud', 'firewall'] : ['bug', 'fraud', 'barrier', 'firewall'];
+  const kinds: ObstacleKind[] = ['guardrail','mine','cone'];
   const wave: Entity[] = [];
   for (let lane = 0; lane < 3; lane++) {
     if (lane !== safe && random() > 0.28) {
@@ -58,7 +60,8 @@ export function stepRun(state: RunState, dt: number, random = Math.random): { hi
     entity.z -= delta;
     if (!entity.checked && before > 6 && entity.z <= 6) {
       entity.checked = true;
-      if (Math.abs(entity.lane - state.visualLane) < (entity.kind === 'coin' ? .32 : .44)) {
+      const contactWidth=entity.kind==='coin'?.32:(OBSTACLE_WIDTHS[entity.kind]/2+.2)/1.6;
+      if (Math.abs(entity.lane - state.visualLane) < contactWidth) {
         if (entity.kind === 'coin' && jumpHeight(state.jump) * 1.55 <= 1) { state.coins++; entity.collected = true; collected = true; }
         else if (state.invincible <= 0 && !avoids(entity.kind, state.jump, state.slide)) {
           state.lives--; state.invincible = 1.5; hit = true;

@@ -6,7 +6,8 @@ import { ACTIVE_CHASER } from './model-config.ts';
 import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
 import { loadSuburbanEnvironment } from './suburban-scene.ts';
 import { createHeartModel } from './heart-model.ts';
-import { BLOCKER_ASSETS, prepareBlocker, lowFirewall, modelThumbnail, type BlockerModel } from './blocker-models.ts';
+import { BLOCKER_ASSETS, prepareBlocker, modelThumbnail, type BlockerModel } from './blocker-models.ts';
+import {frameMonsterIntro} from './runner-camera.ts';
 import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
 import { jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
 
@@ -177,8 +178,6 @@ export class OfficeScene {
       const heart=createHeartModel(), lives=document.querySelector<HTMLElement>('#lives');
       if(lives){lives.style.setProperty('--heart-art',`url("${modelThumbnail(heart,thumbnails)}")`);lives.dataset.heartModel='loaded';}
       heart.traverse(child=>{if(child instanceof THREE.Mesh){child.geometry.dispose();(child.material as THREE.Material).dispose();}});
-      const bugArt=document.querySelector<HTMLImageElement>('[data-model-art="bug"]');
-      if(bugArt)bugArt.src=modelThumbnail(this.templates.get('bug')!,thumbnails);
     } catch { /* Model loading works even when a second context is unavailable. */ }
     const results=await Promise.allSettled((Object.keys(BLOCKER_ASSETS) as BlockerModel[]).map(async kind=>{
       const gltf=await new GLTFLoader().loadAsync(BLOCKER_ASSETS[kind]);
@@ -199,10 +198,7 @@ export class OfficeScene {
         this.coins.visible=false;
       } else {
         this.templates.set(kind,model);this.pool.set(kind,[]);
-        if(kind==='firewall'){
-          this.templates.set('barrier',lowFirewall(model));this.pool.set('barrier',[]);
-        }
-        for(const [id,object] of this.objects)if(object.userData.kind===kind||(kind==='firewall'&&object.userData.kind==='barrier')){this.actors.remove(object);this.objects.delete(id);}
+        for(const [id,object] of this.objects)if(object.userData.kind===kind){this.actors.remove(object);this.objects.delete(id);}
       }
     }));
     thumbnails?.dispose();thumbnails?.forceContextLoss();
@@ -724,36 +720,12 @@ export class OfficeScene {
   }
 
   private buildObstacles() {
-    for (const kind of ['bug', 'fraud', 'barrier', 'firewall'] as ObstacleKind[]) {
-      const b = new Batch();
-      const add = (mat: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => b.add(this.box, mat, p, s, r);
-      if (kind === 'bug') {
-        b.add(this.sphere, this.material('#ad5ed2'), [0, 0.5, 0], [0.48, 0.5, 0.5]);
-        b.add(this.sphere, this.material('#cf8bed'), [0, 0.74, 0.3], [0.34, 0.25, 0.28]);
-        for (const side of [-1, 1]) {
-          for (let i = 0; i < 3; i++) add(this.material('#8b41b1'), [side * 0.46, 0.3, 0.3 - i * 0.3], [0.55, 0.07, 0.08], [0, side * (i - 1) * 0.45, side * 0.2]);
-          b.add(this.sphere, this.material('#202032'), [side * 0.15, 0.8, 0.53], [0.065, 0.08, 0.04]);
-        }
-      } else if (kind === 'fraud') {
-        add(this.material('#ea6174'), [0, 0.86, 0], [0.95, 1.72, 0.3]);
-        const fraudLabelMat = new THREE.MeshBasicMaterial({ map: this.label('FRAUD', 256, 128, '#6d263e', '#fff5f6') });
-        this.applyCurvature(fraudLabelMat);
-        add(fraudLabelMat, [0, 1, 0.159], [0.84, 0.43, 0.015]);
-        add(this.material('#ffb1ba'), [0, 1.5, 0.17], [0.65, 0.08, 0.02]);
-      } else if (kind === 'barrier') {
-        add(this.material('#edb156'), [0, 0.43, 0], [1.2, 0.62, 0.3]);
-        for (let i = -2; i <= 2; i++) add(this.material('#4b4642'), [i * 0.24, 0.43, 0.16], [0.1, 0.6, 0.012], [0, 0, -0.4]);
-        for (const x of [-0.45, 0.45]) add(this.material('#666d72'), [x, 0.12, 0], [0.12, 0.25, 0.5]);
-      } else {
-        for (const x of [-0.62, 0.62]) add(this.material('#697f8b'), [x, 1.1, 0], [0.08, 2.2, 0.18]);
-        add(this.material('#5bd5e2', 0.15), [0, 1.8, 0], [1.3, 0.8, 0.25]);
-        const fwLabelMat = new THREE.MeshBasicMaterial({ map: this.label('FIREWALL', 512, 128, '#5bd5e2', '#143742') });
-        this.applyCurvature(fwLabelMat);
-        add(fwLabelMat, [0, 1.8, 0.135], [1.16, 0.36, 0.015]);
-      }
-      const group = new THREE.Group();
-      for (const { geometry, material } of b.bake()) group.add(new THREE.Mesh(geometry, material));
-      this.templates.set(kind, group);
+    // New-model placeholders only; starting a run waits for the actual GLBs.
+    for(const kind of ['guardrail','mine','cone'] as const){
+      const group=new THREE.Group();
+      const geometry=kind==='cone'?new THREE.ConeGeometry(.23,.72,12):kind==='mine'?new THREE.IcosahedronGeometry(.3,1):new THREE.BoxGeometry(1.35,.72,.2);
+      const mesh=new THREE.Mesh(geometry,this.material(kind==='cone'?'#ef8d35':'#74818b'));
+      mesh.position.y=kind==='mine'?.3:.36;group.add(mesh);this.templates.set(kind,group);
     }
   }
 
@@ -936,9 +908,9 @@ export class OfficeScene {
         : active || state.ended
         ? state.entities
         : [
-            { id: -1, lane: 0, z: 30, kind: 'bug' as const, checked: false },
-            { id: -2, lane: 2, z: 54, kind: 'fraud' as const, checked: false },
-            { id: -3, lane: 0, z: 72, kind: 'firewall' as const, checked: false },
+            { id: -1, lane: 0, z: 30, kind: 'guardrail' as const, checked: false },
+            { id: -2, lane: 2, z: 54, kind: 'mine' as const, checked: false },
+            { id: -3, lane: 0, z: 72, kind: 'cone' as const, checked: false },
             ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: 1, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
           ];
 
@@ -1096,11 +1068,7 @@ export class OfficeScene {
         this.camera.lookAt(0, 1.9, -25);
         this.camera.rotation.z = 0;
       }
-      if(this.monsterIntro){
-        this.camera.position.set(3.2,2.1,-2.5);
-        this.camera.lookAt(0,1,2.5);
-        this.camera.rotation.z=0;
-      }
+      if(this.monsterIntro)frameMonsterIntro(this.camera);
 
       const fog = this.scene.fog as THREE.Fog;
       fog.color.set(this.office.visible ? '#bdc7c7' : '#c2dfed');

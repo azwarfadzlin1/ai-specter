@@ -6,8 +6,8 @@
 | `crawl-monster/` | Chasing creature: glTF, textures and crawl animation |
 | `city/` | Map 2: supplied Kenney City Kit Commercial 2.1 GLBs and `Textures/colormap.png` |
 | `suburban/` | Map 3: six house variants, fences, paths, planters and trees, with `Textures/colormap.png` |
-| `blocker/` | Supplied firewall, fraud trap and Fiuu coin GLBs, including embedded neon textures |
-| `sound/` | Looping music, opening monster call, coin pickup and obstacle crash audio |
+| `blocker/` | Active guardrail, space mine, traffic cone and Fiuu coin GLBs. Previous laser/trap files are retained but are no longer loaded. |
+| `sound/` | Looping music, opening monster call, coin pickup, obstacle crash and end-of-run audio |
 
 Keep filenames and texture paths together. `city/Textures` is case-sensitive on the deployed site. The original nine GLBs use that relative texture path and are loaded directly, preserving their UVs and materials. Runtime assets are included in Git and Vercel builds. No source FBX belongs in this folder.
 
