@@ -43,6 +43,8 @@ test('shared leaderboard validates runs, makes retries idempotent, keeps persona
     assert.equal((await chaser.json()).asset.extras.character,'Crawl Monster');
     const texture=await fetch(url+'/models/leonard/Ch31_body-map.png');assert.equal(texture.status,200);assert.match(texture.headers.get('content-type'),/image\/png/);
     assert.ok((await texture.arrayBuffer()).byteLength>0);
+    const city=await fetch(url+'/models/city/building-a.glb');assert.equal(city.status,200);assert.match(city.headers.get('content-type'),/model\/gltf-binary/);
+    const cityTexture=await fetch(url+'/models/city/Textures/colormap.png');assert.equal(cityTexture.status,200);assert.match(cityTexture.headers.get('content-type'),/image\/png/);
     await app.close();app=await createApp({production:true,dataDir:dir});url=await listen();
     assert.equal((await call('/api/leaderboard')).body.players,2);
   }finally{await app.close();rmSync(dir,{recursive:true,force:true});}

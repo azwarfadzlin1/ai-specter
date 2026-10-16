@@ -4,11 +4,13 @@ A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D o
 
 ## Fiuu office environment
 
-Choose **Inside Fiuu HQ** or **Outside · Blue Walkway** under **Choose your trail** before starting a run. Both are playable endless routes with the same speed, obstacles, controls and scoring. The shared leaderboard combines both routes. **Explore office** and **Explore outside** preview and select a route; **See entrance** previews the front doors. **Back to game** returns to the menu on the selected route. The routes are separate choices, not a continuous transition through the front door.
+Choose **Inside Fiuu HQ** or **City · Commercial District** under **Choose your trail** before starting a run. Both are playable endless routes with the same speed, obstacles, controls and scoring. The shared leaderboard combines both routes. **Explore office** and **Explore city** preview and select a route; **See entrance** previews the front doors. **Back to game** returns to the menu on the selected route. The routes are separate choices, not a continuous transition through the front door.
 
 The office uses the reference's grey carpet tile pattern, white chairs, cream bench desks, orange drawer pedestals, glass partition and suspended strip lights. The entrance uses blue signage with green trim, glass double doors and black handles, plus the video's blue upper floors, red facade fins and blue walkway railing. Geometry and signage are stylized approximations, not measured architectural models or a supplied official vector logo. The aisle is widened for three-lane gameplay; the desks and chairs are scenery outside the collision lanes.
 
-The bench desks have separate tabletops, centre dividers, metal legs and orange drawer units offset from the seating positions. Chairs face the desks across a clear gap and have framed mesh backs. Suspended Fiuu logo boards repeat every 24 metres above the office route. The outdoor route extends the video's blue pavement and railings between two rows of blue buildings with red vertical fins, glazed windows, shopfronts and covered side paths. This is a procedural interpretation from the references, not a photogrammetry scan or video-textured reconstruction.
+The bench desks have separate tabletops, centre dividers, metal legs and orange drawer units offset from the seating positions. Chairs face the desks across a clear gap and have framed mesh backs. Suspended Fiuu logo boards repeat every 24 metres above the office route.
+
+Map 2 uses the supplied Kenney City Kit Commercial 2.1 models directly: three shop buildings along both sidewalks, three taller buildings behind them, and awnings, overhangs and parasols. A blue three-lane path connects the district visually to Fiuu. All nine GLBs retain their UVs and use `public/models/city/Textures/colormap.png`. Scenery is batched into nine instanced meshes and recycled in 48-metre blocks. Buildings and props stay outside the playable lanes. A simple streetscape remains while the assets load or if loading fails. This city replaces the former procedural outdoor facades; the office and Fiuu entrance remain available.
 
 Repeated furniture is batched and instanced along recycled eight-metre sections. The renderer caps device pixel ratio and reduces it on slower rendering. No per-frame model downloads or generated assets are needed. If WebGL cannot initialize, the previous 2D runner remains available as a fallback. A lost WebGL context pauses the run and displays a reload notice. Performance still needs testing on actual target phones.
 
@@ -83,6 +85,7 @@ The files under `api/` expose the existing game API as Vercel Functions; Vercel 
 - `src/rules.ts` — acceleration, fair obstacle waves, collisions, scoring. Shared with server validation.
 - `src/game.ts` — game loop, touch/keyboard input, 2D fallback.
 - `src/office-scene.ts` — Three.js office/exterior geometry, instanced furniture, Leonard loader, characters and obstacles.
+- `src/city-scene.ts` — supplied city GLB loading, streetscape placement and recycled instances for map 2.
 - `src/runner-model.ts` — shared facing convention, root-motion cleanup, and animation playback.
 - `src/model-config.ts` — active character roles, canonical source folders and runtime URLs.
 - `src/chase.ts` — monster gap, smoothing and catch reveal timing.

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEONARD_URL, RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
 import { ACTIVE_CHASER } from './model-config.ts';
+import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
 import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
 import { jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
 
@@ -67,6 +68,8 @@ export class OfficeScene {
   private entrance = new THREE.Group();
   private chunks: THREE.InstancedMesh[] = [];
   private outdoorChunks: THREE.InstancedMesh[] = [];
+  private city: CityEnvironment | null = null;
+  private outdoorFallback = new THREE.Group();
   private ceilingSigns: THREE.InstancedMesh[] = [];
   private transform = new THREE.Object3D();
   private templates = new Map<ObstacleKind, THREE.Group>();
@@ -141,6 +144,7 @@ export class OfficeScene {
 
     this.tryLoadCustomModel();
     void this.loadMonster();
+    void this.loadCity();
 
     canvas.dataset.renderMode = '3d';
     canvas.addEventListener('webglcontextlost', event => {
@@ -577,53 +581,54 @@ export class OfficeScene {
     }
   }
 
-  private buildOutdoor() {
-    const b = new Batch(),
-      blue = this.material('#278dcc'),
-      facade = this.material('#2487c5'),
-      red = this.material('#de493b'),
-      gray = this.material('#c4c7bd'),
-      white = this.material('#e5e9e1'),
-      frame = this.material('#3c6678'),
-      glass = this.material('#4a879b'),
-      rail = this.material('#225e8c');
-    const add = (mat: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => b.add(this.box, mat, p, s, r);
-    add(gray, [0, -0.09, 0], [22, 0.16, 8]);
-    add(blue, [0, 0.006, 0], [5.6, 0.025, 8]);
-    for (const x of [-2.45, 2.45]) add(this.material('#b8e8fa', 0.1), [x, 0.025, 0], [0.045, 0.009, 8]);
-    for (const x of [-0.8, 0.8]) for (const z of [-2, 2]) add(this.material('#68b3dd'), [x, 0.024, z], [0.025, 0.006, 1.5]);
-    for (const side of [-1, 1]) {
-      const x = side * 8.1;
-      add(facade, [x, 5.25, 0], [4, 10.5, 7.9]);
-      for (const y of [5.1, 8.1]) {
-        add(glass, [side * 6.08, y, 0], [0.045, 2.15, 6.7]);
-        for (const z of [-2.5, -0.84, 0.84, 2.5]) add(white, [side * 6.045, y, z], [0.055, 2.15, 0.035]);
-        add(white, [side * 6.04, y, 0], [0.055, 0.035, 6.7]);
-      }
-      for (const z of [-3.55, 3.55]) add(red, [side * 5.96, 5.5, z], [0.27, 9.1, 0.18]);
-      add(this.material('#165a84'), [side * 7.6, 10.52, 0], [5, 0.22, 8.1]);
-      add(this.material('#e77932'), [side * 6.06, 1.75, 0], [0.13, 3.5, 7.8]);
-      add(glass, [side * 5.97, 1.55, 0], [0.045, 2.85, 6.65]);
-      for (const z of [-3.32, -0.8, 0.8, 3.32]) add(frame, [side * 5.93, 1.55, z], [0.07, 2.92, 0.045]);
-      add(frame, [side * 5.93, 2.98, 0], [0.07, 0.055, 6.7]);
-      add(this.material('#1758a3'), [side * 5.92, 3.45, 0], [0.15, 0.76, 7.2]);
-      const outdoorLogoMat = new THREE.MeshBasicMaterial({ map: this.fiuuLogo() });
-      this.applyCurvature(outdoorLogoMat);
-      b.add(new THREE.PlaneGeometry(2.7, 0.72), outdoorLogoMat, [side * 5.83, 3.45, 0], [1, 1, 1], [0, (-side * Math.PI) / 2, 0]);
-      add(gray, [side * 4.85, 3.98, 0], [2.4, 0.15, 8]);
-      for (const y of [0.15, 0.85]) add(rail, [side * 3.1, y, 0], [0.05, 0.055, 8]);
-      for (let z = -3.75; z < 4; z += 0.5) add(rail, [side * 3.1, 0.5, z], [0.028, 0.72, 0.028]);
-      for (let z = -3.6; z < 4; z += 0.8) add(this.material('#a6b3b3'), [side * 4.65, 0.005, z], [2.6, 0.006, 0.013]);
-      for (const dx of [3.55, 4.35, 5.15]) add(this.material('#a6b3b3'), [side * dx, 0.006, 0], [0.013, 0.006, 8]);
-      add(gray, [side * 5.8, 1.9, -3.85], [0.25, 3.8, 0.26]);
+  private async loadCity() {
+    const canvas = this.renderer.domElement;
+    canvas.dataset.cityModel = 'loading';
+    try {
+      this.city = await loadCityEnvironment(material => this.applyCurvature(material));
+      this.outdoor.add(this.city.group);
+      this.outdoorFallback.visible = false;
+      canvas.dataset.cityModel = 'loaded';
+    } catch (error) {
+      canvas.dataset.cityModel = 'fallback';
+      console.error('City assets could not load; keeping the fallback streetscape.', error);
     }
-    for (const { geometry, material } of b.bake()) {
+  }
+
+  private buildOutdoor() {
+    const road = new Batch();
+    const add = (mat: Material, p: Vector, s: Vector) => road.add(this.box, mat, p, s);
+    add(this.material('#c7c8be'), [0, -0.10, 0], [42, 0.18, 8]);
+    add(this.material('#278dcc'), [0, 0.006, 0], [5.6, 0.025, 8]);
+    for (const side of [-1, 1]) {
+      add(this.material('#e5e8df'), [side * 3.5, .06, 0], [1.4, .12, 8]);
+      add(this.material('#b8e8fa', .1), [side * 2.65, .025, 0], [.05, .009, 8]);
+      for (const z of [-3, -1, 1, 3]) add(this.material('#a6b3b3'), [side * 3.5, .125, z], [1.4, .008, .025]);
+    }
+    for (const x of [-.8, .8]) for (const z of [-2, 2]) {
+      add(this.material('#68b3dd'), [x, .024, z], [.025, .006, 1.5]);
+    }
+    for (const { geometry, material } of road.bake()) {
       const mesh = new THREE.InstancedMesh(geometry, material, SECTION_COUNT);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
       this.outdoorChunks.push(mesh);
       this.outdoor.add(mesh);
     }
+    // The track stays playable while GLBs load, or if a download fails.
+    const fallback = new Batch();
+    for (const side of [-1, 1]) {
+      fallback.add(this.box, this.material('#408ba7'), [side * 7.2, 3.5, 0], [5, 7, 7.5]);
+      fallback.add(this.box, this.material('#98bfc7'), [side * 4.68, 3.6, 0], [.05, 4.2, 5.8]);
+    }
+    for (const { geometry, material } of fallback.bake()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, SECTION_COUNT);
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.outdoorChunks.push(mesh);
+      this.outdoorFallback.add(mesh);
+    }
+    this.outdoor.add(this.outdoorFallback);
   }
 
   private buildEntrance() {
@@ -867,6 +872,7 @@ export class OfficeScene {
     if (!this.entrance.visible) {
       const distance = active || state.ended ? state.distance * WORLD_SCALE : clock * 1.2;
       const offset = distance % SECTION_LENGTH;
+      if (this.outdoor.visible) this.city?.update(distance);
       for (const chunk of this.office.visible ? this.chunks : this.outdoorChunks) {
         for (let i = 0; i < SECTION_COUNT; i++) {
           this.transform.position.set(0, 0, 8 - i * SECTION_LENGTH + offset);

@@ -1,6 +1,6 @@
 # Editable model sources
 
-These are the canonical source copies used by the preparation scripts. Original downloads under `public/models` have been retained as legacy archives because automated file-move cleanup was blocked. The legacy files are not loaded by the game or included in production builds.
+These are the canonical source copies used by the preparation scripts. Previously loose downloads and the old `base_model`/`guard_model` folders have been moved out of `public/models` into `original-downloads/` under each matching source folder. Their contents were checked against the canonical copies; both copies are preserved. These sources are not loaded by the game or included in Git/production builds.
 
 | Folder | Role | Change this when... |
 | --- | --- | --- |

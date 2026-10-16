@@ -46,8 +46,8 @@ document.querySelector('#app')!.innerHTML = `
     </section>
     <section class="game-section" aria-label="Fraud Run game">
       <div class="game-topline"><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
-      <div class="route-picker"><label for="route">CHOOSE YOUR TRAIL</label><select id="route"><option value="office">Inside Fiuu HQ</option><option value="outdoor">Outside · Blue Walkway</option></select></div>
-      <div class="scene-toolbar" aria-label="Environment previews"><button id="preview-office">Explore office</button><button id="preview-outdoor">Explore outside</button><button id="preview-entrance">See entrance</button><button id="back-game" hidden>Back to game ${icon('arrow')}</button></div>
+      <div class="route-picker"><label for="route">CHOOSE YOUR TRAIL</label><select id="route"><option value="office">Inside Fiuu HQ</option><option value="outdoor">City · Commercial District</option></select></div>
+      <div class="scene-toolbar" aria-label="Environment previews"><button id="preview-office">Explore office</button><button id="preview-outdoor">Explore city</button><button id="preview-entrance">See entrance</button><button id="back-game" hidden>Back to game ${icon('arrow')}</button></div>
       <div class="game-frame">
         <canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
