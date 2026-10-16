@@ -26,7 +26,7 @@ let runnerColor = storage.get('fraudrun:color') || '#c4ff59';
 let portrait = storage.get('fraudrun:portrait');
 let soundOn = storage.get('fraudrun:sound') !== 'false';
 let config = { aiEnabled:false, joinUrl:location.origin, public:false };
-let token = '', countdown = false, joining=false, finishing:RunState|null = null, saving=false;
+let token = '', joining=false, finishing:RunState|null = null, saving=false;
 const bestKey = (name:string) => `fraudrun:best:${playerNameKey(name)}`;
 let best = Number(storage.get(bestKey(nickname))||0), lastScore=0;
 let audio:AudioContext|null=null;
@@ -63,7 +63,6 @@ document.querySelector('#app')!.innerHTML = `
         <div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><div class="speed-track"><i id="speed-fill"></i></div></div>
         <div class="overlay" id="welcome"><div class="welcome-card"><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump or dodge obstacles.<br>Three hits and the monster catches you.</p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><button type="button" class="avatar-link" id="setup-back">← Back to arcade</button><div class="form-error" id="start-error" role="status"></div></div></div>
-        <div class="overlay" id="countdown" hidden><div class="countdown-number" id="countdown-number">3</div><p>GET READY TO RUN</p></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
         <div class="game-toast" id="game-toast" aria-live="polite"></div>
@@ -124,7 +123,7 @@ function setScreen(next: 'landing' | 'setup' | 'playing') {
 }
 if(game.office)game.office.attract=!displayMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 $('#enter-game').onclick=()=>setScreen('setup');
-function backToArcade(){if(joining||countdown||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
+function backToArcade(){if(joining||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
 $('#setup-back').onclick=backToArcade;$('#arcade-home').onclick=backToArcade;
 let previewReturn:'welcome'|'result'='welcome';
 function selectRoute(route:'office'|'outdoor'|'suburban'){
@@ -133,9 +132,9 @@ function selectRoute(route:'office'|'outdoor'|'suburban'){
   $('#route-label').textContent=route==='office'?'FIUU HQ / OFFICE RUN':route==='outdoor'?'FIUU CITY / COMMERCIAL DISTRICT':'SUBURBAN AREA / NEIGHBOURHOOD RUN';
   if(game.office?.preview){$('#preview-office').classList.toggle('selected',route==='office');$('#preview-outdoor').classList.toggle('selected',route==='outdoor');$('#preview-suburban').classList.toggle('selected',route==='suburban');}
 }
-$<HTMLSelectElement>('#route').onchange=()=>{if(!joining&&!game.active&&!countdown)selectRoute($<HTMLSelectElement>('#route').value as 'office'|'outdoor'|'suburban');else $<HTMLSelectElement>('#route').value=game.route;};
+$<HTMLSelectElement>('#route').onchange=()=>{if(!joining&&!game.active)selectRoute($<HTMLSelectElement>('#route').value as 'office'|'outdoor'|'suburban');else $<HTMLSelectElement>('#route').value=game.route;};
 function previewEnvironment(view:'office'|'outdoor'|'suburban'){
-  if(joining||game.active||countdown)return;
+  if(joining||game.active)return;
   if(!game.office){toast('3D needs WebGL. This browser is using the 2D fallback.');return;}
   if(!game.office.preview)previewReturn=$('#result').hidden?'welcome':'result';
   selectRoute(view);
@@ -158,12 +157,12 @@ const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 let bestLookup=0;
 async function loadPersonalBest() {
   const name=cleanPlayerName($<HTMLInputElement>('#nickname').value), lookup=++bestLookup;
-  if(countdown||game.active||saving)return;
+  if(game.active||saving)return;
   best=Number(storage.get(bestKey(name))||0);$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
   if(name.length<2||name.length>18)return;
   try {
     const result=await api(`/api/player?name=${encodeURIComponent(name)}`);
-    if(lookup!==bestLookup||countdown||game.active||saving||playerNameKey($<HTMLInputElement>('#nickname').value)!==playerNameKey(name))return;
+    if(lookup!==bestLookup||game.active||saving||playerNameKey($<HTMLInputElement>('#nickname').value)!==playerNameKey(name))return;
     best=result.best;storage.set(bestKey(name),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
   } catch {} // Cached best remains visible while offline; starting a run fetches it again.
 }
@@ -172,7 +171,7 @@ $('#nickname').addEventListener('input',()=>{bestLookup++;clearTimeout(bestTimer
 void loadPersonalBest();
 $('#start-form').addEventListener('submit',event=>{event.preventDefault();void startRun();});
 async function startRun() {
-  if(joining||countdown||game.active||saving)return;
+  if(joining||game.active||saving)return;
   bestLookup++;
   const input=$<HTMLInputElement>('#nickname');nickname=cleanPlayerName(input.value);
   if(nickname.length<2||nickname.length>18){$('#start-error').textContent='Choose a nickname with 2–18 characters.';return;}
@@ -182,26 +181,20 @@ async function startRun() {
   try {
     if(game.office && !await game.office.blockersReady)throw new Error('The game models could not load. Check your connection and reload to try again.');
     if(game.route==='suburban'&&game.office&&!await game.office.suburbanReady)throw new Error('The suburban map could not load. Check your connection and try reloading.');
-    await Promise.all([audioReady,game.office?.monsterReady]);
+    await audioReady;
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
-    setScreen('playing');countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
-    $('#pause-overlay').hidden=true;$('#pause').hidden=true;$('#pause').innerHTML=icon('pause');$('#pause').setAttribute('aria-label','Pause game');
+    setScreen('playing');$('#welcome').hidden=true;$('#result').hidden=true;
+    $('#pause-overlay').hidden=true;$('#pause').hidden=false;$('#pause').innerHTML=icon('pause');$('#pause').setAttribute('aria-label','Pause game');
     $('#score').textContent='0';$('#coins').textContent='0';$('#speed').textContent='1.0×';$('#distance').textContent='0 m';
     [...$('#lives').children].forEach(life=>life.classList.remove('lost'));$('#lives').setAttribute('aria-label','3 lives remaining');
     $<HTMLButtonElement>('#preview-office').disabled=true;$<HTMLButtonElement>('#preview-suburban').disabled=true;
     $<HTMLButtonElement>('#preview-outdoor').disabled=true;$<HTMLSelectElement>('#route').disabled=true;
-    game.state={...game.state,elapsed:0,distance:0,coins:0,lives:3,lane:1,visualLane:1,jump:0,slide:0,entities:[],ended:false};
+    game.canvas.focus({preventScroll:true});game.start();gameAudio.start();
+    if(document.hidden)togglePause();
   } catch(error) {$('#start-error').textContent=error instanceof Error?error.message:'Could not start the game.';}
   finally{joining=false;button.disabled=false;button.innerHTML=`LET’S RUN ${icon('arrow')}`;}
-  if(!countdown)return;
-  game.office?.setMonsterIntro(true);gameAudio.beginIntro();
-  $('#countdown').classList.add('monster-intro');$('#countdown p').textContent='THE MONSTER IS ON YOUR TAIL';
-  for(const value of ['3','2','1','GO']) {$('#countdown-number').textContent=value;await wait(value==='GO'?350:750);}
-  game.office?.setMonsterIntro(false);$('#countdown').classList.remove('monster-intro');
-  $('#countdown').hidden=true;countdown=false;$('#pause').hidden=false;game.canvas.focus({preventScroll:true});game.start();
-  gameAudio.start();
-  if(document.hidden)togglePause();
+
 }
 function togglePause() {if(!game.active)return;game.paused=!game.paused;if(game.paused)gameAudio.pause();else gameAudio.resume();$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
 $('#pause').onclick=togglePause;$('#resume').onclick=togglePause;

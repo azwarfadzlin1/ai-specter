@@ -2,10 +2,10 @@ export const SOUND_ASSETS = {
   music:'/models/sound/videoplayback.weba',
   coin:'/models/sound/subway-surfers-coin-collect.mp3',
   crash:'/models/sound/subway-surfers-crash.mp3',
-  intro:'/models/sound/subway-surfers-huy.mp3',
   end:'/models/sound/endsound.weba'
 } as const;
 type Sound = keyof typeof SOUND_ASSETS;
+const COIN_PITCH_STEPS=[0,2,4,5,7,9];
 
 /** A gesture-unlocked context also lets effects overlap without creating media elements. */
 export class GameAudio {
@@ -20,7 +20,7 @@ export class GameAudio {
   private startedAt=0;
   private coinStreak=0;
   private lastCoin=-Infinity;
-  private phase:'idle'|'intro'|'running'|'paused'='idle';
+  private phase:'idle'|'running'|'paused'='idle';
   private enabled:boolean;
   private report:(message:string)=>void;
   private createContext:()=>AudioContext;
@@ -57,13 +57,12 @@ export class GameAudio {
     if(!enabled){this.pauseMusic();this.stopEffects();}
     else {void this.unlock();this.playMusic();}
   }
-  beginIntro(){this.end();this.phase='intro';this.effect('intro',.85);}
   start(){this.stopEffects();this.resetCoinStreak();this.phase='running';this.playMusic();}
   coin(){
     if(!this.enabled||this.phase!=='running'||!this.context)return;
     const now=this.context.currentTime;
-    this.coinStreak=now-this.lastCoin<=.9?Math.min(this.coinStreak+1,10):0;
-    this.lastCoin=now;this.effect('coin',.7,2**(this.coinStreak/12));
+    this.coinStreak=now-this.lastCoin<=.9?(this.coinStreak+1)%COIN_PITCH_STEPS.length:0;
+    this.lastCoin=now;this.effect('coin',.7,2**(COIN_PITCH_STEPS[this.coinStreak]/12));
   }
   crash(){this.resetCoinStreak();if(this.phase==='running')this.effect('crash',.8);}
   pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}

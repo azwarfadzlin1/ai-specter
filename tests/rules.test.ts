@@ -18,7 +18,8 @@ test('every generated wave leaves a clear lane at every difficulty', () => {
     const wave=makeWave(state,random);
     const blocked=new Set(wave.filter(e=>e.kind!=='coin').map(e=>e.lane));
     assert.ok(blocked.size<3);
-    assert.ok(wave.filter(e=>e.kind==='coin').every(e=>!blocked.has(e.lane)));
+    const coins=wave.filter(e=>e.kind==='coin');assert.equal(coins.length,6);
+    assert.ok(coins.every((e,index)=>!blocked.has(e.lane)&&(index===0||e.z-coins[index-1].z===4)));
   }
 });
 test('all three supplied hazards can be jumped but cannot be cleared by sliding',()=>{

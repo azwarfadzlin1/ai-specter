@@ -1,7 +1,4 @@
 /* Keep the canvas and overlays inside their layout box, including mobile Safari. */
-.overlay.monster-intro { justify-content:flex-end; padding-bottom:max(28px,env(safe-area-inset-bottom)); backdrop-filter:none!important; background:linear-gradient(0deg,#0b0e1ab0,transparent 45%)!important; pointer-events:none; }
-.monster-intro .countdown-number { font-size:76px; }
-.monster-intro > p { font-size:9px; text-align:center; letter-spacing:1.5px; }
 html { width:100%; overflow-x:clip; -webkit-text-size-adjust:100%; }
 body, #app { width:100%; min-width:0; overflow-x:clip; }
 .layout > *, .brand, .top-actions { min-width:0; }

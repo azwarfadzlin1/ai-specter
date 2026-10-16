@@ -24,12 +24,11 @@ test('music loops once, resumes at its paused position, and restarts from zero f
   const {audio,context,sources}=fixture();
   const loading=audio.unlock();assert.equal(context.resumed,1,'unlock must run inside the user gesture');
   await loading;assert.equal(sources.length,0);
-  audio.beginIntro();assert.equal(sources.length,1);assert.equal(sources[0].loop,false);
-  audio.start();audio.start();assert.equal(sources.length,2);assert.equal(sources[0].stopped,true);assert.equal(sources[1].loop,true);
-  context.currentTime=12;audio.pause();assert.equal(sources[1].stopped,true);
-  context.currentTime=30;audio.resume();assert.deepEqual(sources[2].starts,[[0,12]]);
-  audio.end();assert.equal(sources[2].stopped,true);
-  audio.start();assert.deepEqual(sources[3].starts,[[0,0]]);
+  audio.start();audio.start();assert.equal(sources.length,1);assert.equal(sources[0].loop,true);
+  context.currentTime=12;audio.pause();assert.equal(sources[0].stopped,true);
+  context.currentTime=30;audio.resume();assert.deepEqual(sources[1].starts,[[0,12]]);
+  audio.end();assert.equal(sources[1].stopped,true);
+  audio.start();assert.deepEqual(sources[2].starts,[[0,0]]);
 });
 
 test('coin pickups overlap as separate effects; mute, pause, and end silence active effects',async()=>{
@@ -50,8 +49,8 @@ test('late downloads cannot start music after the run ends, and audio failures d
   const loading=audio.unlock();audio.start();audio.end();finish();await loading;
   assert.equal(sources.length,0);
   const failed=fixture(true,async()=>{throw new Error('offline');});
-  await failed.audio.unlock();failed.audio.beginIntro();failed.audio.start();
-  assert.equal(failed.sources.length,0);assert.equal(failed.errors.length,5);
+  await failed.audio.unlock();failed.audio.start();
+  assert.equal(failed.sources.length,0);assert.equal(failed.errors.length,4);
 });
 
 test('the supplied sound files are packaged at their runtime URLs',()=>{
@@ -70,14 +69,14 @@ test('a final collision keeps its crash sound while ending music; mute still sto
   audio.setEnabled(false);assert.equal(sources[1].stopped,true);
 });
 
-test('coin streak pitch rises with consecutive pickups, caps, and resets after gaps or hits',async()=>{
+test('each six-coin line plays six rising pitches, then starts the next sequence at base pitch',async()=>{
   const {audio,context,sources}=fixture();await audio.unlock();audio.start();
-  audio.coin();const first=sources.at(-1).playbackRate.value;assert.equal(first,1);
-  context.currentTime=.2;audio.coin();assert.ok(sources.at(-1).playbackRate.value>first);
-  const second=sources.at(-1).playbackRate.value;
-  context.currentTime=.4;audio.coin();assert.ok(sources.at(-1).playbackRate.value>second);
-  for(let i=0;i<30;i++){context.currentTime+=.2;audio.coin();}
-  assert.ok(sources.at(-1).playbackRate.value<1.8,'pitch must not climb indefinitely');
+  const rates:number[]=[];
+  for(let i=0;i<6;i++){context.currentTime=i*.2;audio.coin();rates.push(sources.at(-1).playbackRate.value);}
+  assert.equal(rates[0],1);assert.equal(new Set(rates).size,6);
+  assert.ok(rates.every((rate,i)=>i===0||rate>rates[i-1]));assert.ok(rates[5]<1.8);
+  context.currentTime+=.2;audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
+  context.currentTime+=.2;audio.coin();assert.ok(sources.at(-1).playbackRate.value>1);
   context.currentTime+=1.1;audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
   context.currentTime+=.2;audio.coin();audio.crash();audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
 });

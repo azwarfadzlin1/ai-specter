@@ -2,8 +2,8 @@ export const BASE_SPEED = 18;
 export const ACCELERATION = 0.2;
 export const MAX_SPEED = 63;
 export const MAX_RUN_SECONDS = 600;
-export const OBSTACLE_HEIGHTS={guardrail:.72,mine:.62,cone:.72} as const;
-export const OBSTACLE_WIDTHS={guardrail:1.35,mine:.6,cone:.46} as const;
+export const OBSTACLE_HEIGHTS={guardrail:1.05,mine:.95,cone:1.05} as const;
+export const OBSTACLE_WIDTHS={guardrail:1.45,mine:.95,cone:.75} as const;
 export type ObstacleKind = keyof typeof OBSTACLE_HEIGHTS | 'coin';
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
@@ -35,7 +35,7 @@ export function makeWave(state: RunState, random = Math.random): Entity[] {
       wave.push({ id: state.nextId++, lane, z: 125, kind: kinds[Math.floor(random() * kinds.length)], checked: false });
     }
   }
-  for (let i = 0; i < 3; i++) wave.push({ id: state.nextId++, lane: safe, z: 125 + i * 5, kind: 'coin', checked: false });
+  for (let i = 0; i < 6; i++) wave.push({ id: state.nextId++, lane: safe, z: 125 + i * 4, kind: 'coin', checked: false });
   return wave;
 }
 export function stepRun(state: RunState, dt: number, random = Math.random): { hit: boolean; collected: boolean } {

@@ -184,7 +184,7 @@ export class RunnerGame {
   }
   private drawEntity(lane: number,z: number,kind: string) {
     const {x,y,s}=this.project(lane,z), c=this.ctx, k=s*Math.min(this.width/480,1.3);
-    c.save();c.translate(x,y);c.scale(k,k);
+    c.save();c.translate(x,y);c.scale(k,k);if(kind!=='coin')c.scale(1.4,1.4);
     c.fillStyle='#00000040';c.beginPath();c.ellipse(0,3,28,8,0,0,Math.PI*2);c.fill();
     if (kind==='coin') {
       c.translate(0,-25+Math.sin(this.clock*5+z)*3);c.shadowColor='#d5ff70';c.shadowBlur=15;

@@ -4,9 +4,9 @@ A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D o
 
 ## Fiuu office environment
 
-The responsive neon arcade screen uses the live 3D scene, rendered obstacle thumbnails and the shared leaderboard. Let's Run opens name/map setup before an upright monster reveal and countdown. Phone gameplay has safe-area-aware score, coins, speed, 3D heart icons and an accessible pause button. The original light office interior is preserved; City and Suburban Area are the other playable routes.
+The responsive neon arcade screen uses the live 3D scene, rendered obstacle thumbnails and the shared leaderboard. Let's Run opens name/map setup and starts gameplay directly after assets and the run session are ready. Phone gameplay has safe-area-aware score, coins, speed, 3D heart icons and an accessible pause button. The original light office interior is preserved; City and Suburban Area are the other playable routes.
 
-The active blocker GLBs are guardrail-section, space-mine and traffic-cone, plus the Fiuu coin. Obstacle bounds and jump clearance are tested together. Coins stay in their lanes and require physical contact. Consecutive pickups rise in pitch; a pause, hit or gap resets the streak. The soundtrack loops during play, crash audio follows hits, and endsound.weba plays once at the end of a run.
+The active blocker GLBs are guardrail-section, space-mine and traffic-cone, plus the Fiuu coin. Obstacle bounds and jump clearance are tested together. Coins stay in their lanes and require physical contact. Coins spawn in lines of six, playing six successively higher pickup pitches before repeating; a pause, hit or gap resets the streak. The soundtrack loops during play, crash audio follows hits, and endsound.weba plays once at the end of a run.
 
 Choose **Inside Fiuu HQ** or **City · Commercial District** under **Choose your trail** before starting a run. Both are playable endless routes with the same speed, obstacles, controls and scoring. The shared leaderboard combines both routes. **Explore office** and **Explore city** preview and select a route; **See entrance** previews the front doors. **Back to game** returns to the menu on the selected route. The routes are separate choices, not a continuous transition through the front door.
 

@@ -21,7 +21,7 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
   } else {
     model.position.sub(new THREE.Vector3(centre.x,bounds.min.y,centre.z));group.add(model);
     if(kind==='guardrail')group.scale.set(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,Math.min(1,.65/Math.max(size.z,.01)));
-    else group.scale.setScalar(Math.min(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,.75/Math.max(size.z,.01)));
+    else group.scale.setScalar(Math.min(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,.95/Math.max(size.z,.01)));
   }
   group.updateMatrixWorld(true);
   // Collapse dozens of separate exported pieces into one draw per material.
