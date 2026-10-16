@@ -1,6 +1,7 @@
 export const SOUND_ASSETS = {
   music:'/models/sound/videoplayback.weba',
   coin:'/models/sound/subway-surfers-coin-collect.mp3',
+  crash:'/models/sound/subway-surfers-crash.mp3',
   intro:'/models/sound/subway-surfers-huy.mp3'
 } as const;
 type Sound = keyof typeof SOUND_ASSETS;
@@ -13,6 +14,7 @@ export class GameAudio {
   private loading:Promise<void>|null=null;
   private music:AudioBufferSourceNode|null=null;
   private voices=new Set<AudioBufferSourceNode>();
+  private crashVoices=new Set<AudioBufferSourceNode>();
   private offset=0;
   private startedAt=0;
   private phase:'idle'|'intro'|'running'|'paused'='idle';
@@ -55,9 +57,10 @@ export class GameAudio {
   beginIntro(){this.end();this.phase='intro';this.effect('intro',.85);}
   start(){this.stopEffects();this.phase='running';this.playMusic();}
   coin(){if(this.phase==='running')this.effect('coin',.7);}
+  crash(){if(this.phase==='running')this.effect('crash',.8);}
   pause(){this.stopEffects();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
-  end(){this.phase='idle';this.pauseMusic();this.offset=0;this.stopEffects();}
+  end(allowCrashTail=false){this.phase='idle';this.pauseMusic();this.offset=0;this.stopEffects(allowCrashTail);}
   private playMusic(){
     const buffer=this.buffers.get('music');
     if(!this.enabled||this.phase!=='running'||this.music||!buffer||!this.context)return;
@@ -79,8 +82,9 @@ export class GameAudio {
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;gain.gain.value=volume;source.connect(gain);gain.connect(this.master!);
     this.voices.add(source);
-    source.onended=()=>{this.voices.delete(source);source.disconnect();gain.disconnect();};
+    if(name==='crash')this.crashVoices.add(source);
+    source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();};
     source.start();
   }
-  private stopEffects(){for(const voice of this.voices)voice.stop();this.voices.clear();}
+  private stopEffects(allowCrashTail=false){for(const voice of this.voices){if(allowCrashTail&&this.crashVoices.has(voice))continue;voice.stop();this.voices.delete(voice);}}
 }

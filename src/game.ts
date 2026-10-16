@@ -6,7 +6,7 @@ export class RunnerGame {
   canvas: HTMLCanvasElement;
   ctx!: CanvasRenderingContext2D;
   office: OfficeScene | null = null;
-  route: 'office' | 'outdoor' = 'office';
+  route: 'office' | 'outdoor' | 'suburban' = 'office';
   state = freshRun();
   active = false;
   paused = false;

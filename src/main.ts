@@ -56,8 +56,8 @@ document.querySelector('#app')!.innerHTML = `
     </section>
     <section class="game-section" aria-label="Fraud Run game">
       <div class="game-topline"><button id="arcade-home" aria-label="Back to arcade">← ARCADE</button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
-      <div class="route-picker"><label for="route">CHOOSE YOUR TRAIL</label><select id="route"><option value="office">Inside Fiuu HQ</option><option value="outdoor">City · Commercial District</option></select></div>
-      <div class="scene-toolbar" aria-label="Environment previews"><button id="preview-office">Explore office</button><button id="preview-outdoor">Explore city</button><button id="preview-entrance">See entrance</button><button id="back-game" hidden>Back to game ${icon('arrow')}</button></div>
+      <div class="route-picker"><label for="route">CHOOSE YOUR TRAIL</label><select id="route"><option value="office">Inside Fiuu HQ</option><option value="outdoor">City · Commercial District</option><option value="suburban">Suburban Area</option></select></div>
+      <div class="scene-toolbar" aria-label="Environment previews"><button id="preview-office">Explore office</button><button id="preview-outdoor">Explore city</button><button id="preview-suburban">Explore suburban</button><button id="back-game" hidden>Back to game ${icon('arrow')}</button></div>
       <div class="game-frame">
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
@@ -67,7 +67,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
         <div class="game-toast" id="game-toast" aria-live="polite"></div>
-        <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives"><i></i><i></i><i></i></div></div>
+        <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
       <div class="game-bottomline"><span>${icon('shield')} STAY SHARP. STAY AHEAD.</span><span id="distance">0 m</span></div>
       <div class="touch-controls" aria-label="Game controls"><button data-action="left" aria-label="Move left">${icon('left')}</button><button data-action="jump" aria-label="Jump">${icon('up')}<span>JUMP</span></button><button data-action="slide" aria-label="Slide">${icon('down')}<span>SLIDE</span></button><button data-action="right" aria-label="Move right">${icon('right')}</button></div>
@@ -95,15 +95,15 @@ const game = new RunnerGame($('#game'), {
   update(state) {
     $<HTMLButtonElement>('#preview-office').disabled=game.active;
     $<HTMLButtonElement>('#preview-outdoor').disabled=game.active;
-    $<HTMLButtonElement>('#preview-entrance').disabled=game.active;
+    $<HTMLButtonElement>('#preview-suburban').disabled=game.active;
     $<HTMLSelectElement>('#route').disabled=game.active;
     $('#score').textContent=format(scoreFor(state.distance,state.coins));$('#coins').textContent=format(state.coins);
     const multiplier=speedAt(state.elapsed)/18;
     $('#speed').textContent=`${multiplier.toFixed(1)}×`;$('#speed-fill').style.width=`${(multiplier-1)/2.5*100}%`;
     $('#distance').textContent=`${format(state.distance)} m`;
-    [...$('#lives').children].forEach((life,i)=>life.classList.toggle('lost',i>=state.lives));
+    [...$('#lives').children].forEach((life,i)=>life.classList.toggle('lost',i>=state.lives));$('#lives').setAttribute('aria-label',`${state.lives} lives remaining`);
   },
-  event(kind) { if(kind==='coin')gameAudio.coin();if(kind==='hit'){tone(130,.2);toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`SPEED UP! ${(speedAt(game.state.elapsed)/18).toFixed(1)}×`);} },
+  event(kind) { if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`SPEED UP! ${(speedAt(game.state.elapsed)/18).toFixed(1)}×`);} },
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
 game.color=runnerColor;game.setPortrait(portrait);
@@ -114,10 +114,10 @@ function setScreen(next: 'landing' | 'setup' | 'playing') {
   if(next!=='playing'&&!game.active){
     game.state=freshRun();game.paused=false;game.office?.resetRunnerAnimation();
     $('#score').textContent='0';$('#coins').textContent='0';$('#speed').textContent='1.0×';$('#distance').textContent='0 m';
-    [...$('#lives').children].forEach(life=>life.classList.remove('lost'));
+    [...$('#lives').children].forEach(life=>life.classList.remove('lost'));$('#lives').setAttribute('aria-label','3 lives remaining');
   }
   if(game.office)game.office.attract=next==='landing'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(game.office&&next!=='playing'){game.office.preview=false;game.office.view=game.route;$('#back-game').hidden=true;for(const id of ['#preview-office','#preview-outdoor','#preview-entrance'])$(id).classList.remove('selected');}
+  if(game.office&&next!=='playing'){game.office.preview=false;game.office.view=game.route;$('#back-game').hidden=true;for(const id of ['#preview-office','#preview-outdoor','#preview-suburban'])$(id).classList.remove('selected');}
   if(next==='setup') { $('#welcome').hidden=false;$('#result').hidden=true; }
   requestAnimationFrame(()=>{game.resize();if(next==='setup'&&window.innerWidth>700)$<HTMLInputElement>('#nickname').focus({preventScroll:true});});
   void refreshLeaderboard();
@@ -127,25 +127,25 @@ $('#enter-game').onclick=()=>setScreen('setup');
 function backToArcade(){if(joining||countdown||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
 $('#setup-back').onclick=backToArcade;$('#arcade-home').onclick=backToArcade;
 let previewReturn:'welcome'|'result'='welcome';
-function selectRoute(route:'office'|'outdoor'){
+function selectRoute(route:'office'|'outdoor'|'suburban'){
   game.route=route;if(game.office)game.office.view=route;
   $<HTMLSelectElement>('#route').value=route;
-  $('#route-label').textContent=route==='office'?'FIUU HQ / OFFICE RUN':'FIUU CITY / COMMERCIAL DISTRICT';
-  if(game.office?.preview){$('#preview-office').classList.toggle('selected',route==='office');$('#preview-outdoor').classList.toggle('selected',route==='outdoor');$('#preview-entrance').classList.remove('selected');}
+  $('#route-label').textContent=route==='office'?'FIUU HQ / OFFICE RUN':route==='outdoor'?'FIUU CITY / COMMERCIAL DISTRICT':'SUBURBAN AREA / NEIGHBOURHOOD RUN';
+  if(game.office?.preview){$('#preview-office').classList.toggle('selected',route==='office');$('#preview-outdoor').classList.toggle('selected',route==='outdoor');$('#preview-suburban').classList.toggle('selected',route==='suburban');}
 }
-$<HTMLSelectElement>('#route').onchange=()=>{if(!game.active&&!countdown)selectRoute($<HTMLSelectElement>('#route').value as 'office'|'outdoor');};
-function previewEnvironment(view:'office'|'outdoor'|'entrance'){
-  if(game.active||countdown)return;
+$<HTMLSelectElement>('#route').onchange=()=>{if(!joining&&!game.active&&!countdown)selectRoute($<HTMLSelectElement>('#route').value as 'office'|'outdoor'|'suburban');else $<HTMLSelectElement>('#route').value=game.route;};
+function previewEnvironment(view:'office'|'outdoor'|'suburban'){
+  if(joining||game.active||countdown)return;
   if(!game.office){toast('3D needs WebGL. This browser is using the 2D fallback.');return;}
   if(!game.office.preview)previewReturn=$('#result').hidden?'welcome':'result';
-  if(view!=='entrance')selectRoute(view);
+  selectRoute(view);
   game.office.view=view;game.office.preview=true;
   $('#welcome').hidden=true;$('#result').hidden=true;$('#hud').hidden=true;
   $('.speed-hud').hidden=true;$('.chase-hud').hidden=true;$('#back-game').hidden=false;
-  $('#preview-office').classList.toggle('selected',view==='office');$('#preview-outdoor').classList.toggle('selected',view==='outdoor');$('#preview-entrance').classList.toggle('selected',view==='entrance');
+  $('#preview-office').classList.toggle('selected',view==='office');$('#preview-outdoor').classList.toggle('selected',view==='outdoor');$('#preview-suburban').classList.toggle('selected',view==='suburban');
 }
-$('#preview-office').onclick=()=>previewEnvironment('office');$('#preview-outdoor').onclick=()=>previewEnvironment('outdoor');$('#preview-entrance').onclick=()=>previewEnvironment('entrance');
-$('#back-game').onclick=()=>{if(game.office){game.office.preview=false;game.office.view=game.route;}$('#'+previewReturn).hidden=false;$('#hud').hidden=false;$('.speed-hud').hidden=false;$('.chase-hud').hidden=false;$('#back-game').hidden=true;$('#preview-office').classList.remove('selected');$('#preview-outdoor').classList.remove('selected');$('#preview-entrance').classList.remove('selected');};
+$('#preview-office').onclick=()=>previewEnvironment('office');$('#preview-outdoor').onclick=()=>previewEnvironment('outdoor');$('#preview-suburban').onclick=()=>previewEnvironment('suburban');
+$('#back-game').onclick=()=>{if(game.office){game.office.preview=false;game.office.view=game.route;}$('#'+previewReturn).hidden=false;$('#hud').hidden=false;$('.speed-hud').hidden=false;$('.chase-hud').hidden=false;$('#back-game').hidden=true;$('#preview-office').classList.remove('selected');$('#preview-outdoor').classList.remove('selected');$('#preview-suburban').classList.remove('selected');};
 function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#sound').setAttribute('aria-label',soundOn?'Mute sound':'Enable sound');$('#sound').setAttribute('aria-pressed',String(soundOn));$('#pause-sound').textContent=soundOn?'Mute sound':'Enable sound'; }
 updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);};
 $('#pause-sound').onclick=()=>$('#sound').click();
@@ -181,14 +181,15 @@ async function startRun() {
   const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='JOINING THE CHASE…';
   try {
     if(game.office && !await game.office.blockersReady)throw new Error('The game models could not load. Check your connection and reload to try again.');
+    if(game.route==='suburban'&&game.office&&!await game.office.suburbanReady)throw new Error('The suburban map could not load. Check your connection and try reloading.');
     await Promise.all([audioReady,game.office?.monsterReady]);
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
     setScreen('playing');countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
     $('#pause-overlay').hidden=true;$('#pause').hidden=true;$('#pause').innerHTML=icon('pause');$('#pause').setAttribute('aria-label','Pause game');
     $('#score').textContent='0';$('#coins').textContent='0';$('#speed').textContent='1.0×';$('#distance').textContent='0 m';
-    [...$('#lives').children].forEach(life=>life.classList.remove('lost'));
-    $<HTMLButtonElement>('#preview-office').disabled=true;$<HTMLButtonElement>('#preview-entrance').disabled=true;
+    [...$('#lives').children].forEach(life=>life.classList.remove('lost'));$('#lives').setAttribute('aria-label','3 lives remaining');
+    $<HTMLButtonElement>('#preview-office').disabled=true;$<HTMLButtonElement>('#preview-suburban').disabled=true;
     $<HTMLButtonElement>('#preview-outdoor').disabled=true;$<HTMLSelectElement>('#route').disabled=true;
     game.state={...game.state,elapsed:0,distance:0,coins:0,lives:3,lane:1,visualLane:1,jump:0,slide:0,entities:[],ended:false};
   } catch(error) {$('#start-error').textContent=error instanceof Error?error.message:'Could not start the game.';}
@@ -206,8 +207,8 @@ function togglePause() {if(!game.active)return;game.paused=!game.paused;if(game.
 $('#pause').onclick=togglePause;$('#resume').onclick=togglePause;
 $('#quit').onclick=()=>{game.stop();$('#pause-overlay').hidden=true;void finishRun({...game.state});};
 async function finishRun(state:RunState) {
-  gameAudio.end();
-  $<HTMLButtonElement>('#preview-office').disabled=false;$<HTMLButtonElement>('#preview-entrance').disabled=false;
+  gameAudio.end(true);
+  $<HTMLButtonElement>('#preview-office').disabled=false;$<HTMLButtonElement>('#preview-suburban').disabled=false;
   $<HTMLButtonElement>('#preview-outdoor').disabled=false;$<HTMLSelectElement>('#route').disabled=false;
   $('#pause').hidden=true;$('#pause-overlay').hidden=true;game.paused=false;finishing=state;
   lastScore=scoreFor(state.distance,state.coins);
@@ -216,11 +217,11 @@ async function finishRun(state:RunState) {
   $('#result-title').textContent=lastScore>best?'A new personal best.':'What a run.';
   if(state.lives<=0){
     $<HTMLSelectElement>('#route').disabled=true;
-    for(const id of ['#preview-office','#preview-outdoor','#preview-entrance'])$<HTMLButtonElement>(id).disabled=true;
+    for(const id of ['#preview-office','#preview-outdoor','#preview-suburban'])$<HTMLButtonElement>(id).disabled=true;
     toast('CAUGHT BY THE CRAWL MONSTER');
     await wait(CATCH_REVEAL_MS);
     $<HTMLSelectElement>('#route').disabled=false;
-    for(const id of ['#preview-office','#preview-outdoor','#preview-entrance'])$<HTMLButtonElement>(id).disabled=false;
+    for(const id of ['#preview-office','#preview-outdoor','#preview-suburban'])$<HTMLButtonElement>(id).disabled=false;
   }
   $('#result').hidden=false;tone(260,.2);await saveRun();
 }

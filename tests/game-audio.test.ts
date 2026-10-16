@@ -51,14 +51,21 @@ test('late downloads cannot start music after the run ends, and audio failures d
   assert.equal(sources.length,0);
   const failed=fixture(true,async()=>{throw new Error('offline');});
   await failed.audio.unlock();failed.audio.beginIntro();failed.audio.start();
-  assert.equal(failed.sources.length,0);assert.equal(failed.errors.length,3);
+  assert.equal(failed.sources.length,0);assert.equal(failed.errors.length,4);
 });
 
-test('the three supplied sound files are packaged at their runtime URLs',()=>{
+test('the supplied sound files are packaged at their runtime URLs',()=>{
   for(const [name,url] of Object.entries(SOUND_ASSETS)){
     const bytes=readFileSync(new URL('../public'+url,import.meta.url));
     assert.ok(bytes.length>1000);
     if(name==='music')assert.equal(bytes.subarray(0,4).toString('hex'),'1a45dfa3','music must be WebM audio');
     else assert.ok(bytes.subarray(0,3).toString()==='ID3'||bytes[0]===255,'effect must be MP3');
   }
+});
+
+test('a final collision keeps its crash sound while ending music; mute still stops it',async()=>{
+  const {audio,sources}=fixture();await audio.unlock();audio.start();audio.crash();
+  audio.end(true);assert.equal(sources[0].stopped,true);assert.equal(sources[1].stopped,false);
+  audio.crash();assert.equal(sources.length,2,'results screen cannot trigger another crash');
+  audio.setEnabled(false);assert.equal(sources[1].stopped,true);
 });

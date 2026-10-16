@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEONARD_URL, RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
 import { ACTIVE_CHASER } from './model-config.ts';
 import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
+import { loadSuburbanEnvironment } from './suburban-scene.ts';
+import { createHeartModel } from './heart-model.ts';
 import { BLOCKER_ASSETS, prepareBlocker, lowFirewall, modelThumbnail, type BlockerModel } from './blocker-models.ts';
 import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
 import { jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
@@ -61,16 +63,19 @@ export class OfficeScene {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(59, 1, 0.1, 170);
-  view: 'office' | 'outdoor' | 'entrance' = 'office';
+  view: 'office' | 'outdoor' | 'suburban' = 'office';
   preview = false;
   attract = false;
   readonly blockersReady: Promise<boolean>;
   readonly monsterReady: Promise<void>;
+  readonly suburbanReady: Promise<boolean>;
   private monsterIntro=false;
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
-  private entrance = new THREE.Group();
+  private suburban = new THREE.Group();
+  private suburbanChunks:THREE.InstancedMesh[]=[];
+  private suburbanEnvironment:CityEnvironment|null=null;
   private chunks: THREE.InstancedMesh[] = [];
   private outdoorChunks: THREE.InstancedMesh[] = [];
   private city: CityEnvironment | null = null;
@@ -126,10 +131,10 @@ export class OfficeScene {
     const fill = new THREE.DirectionalLight('#d2e8ff', 0.8);
     fill.position.set(4, 3, -15);
     this.scene.add(fill);
-    this.scene.add(this.office, this.outdoor, this.actors, this.entrance);
+    this.scene.add(this.office, this.outdoor, this.actors, this.suburban);
     this.buildOffice();
     this.buildOutdoor();
-    this.buildEntrance();
+    this.buildSuburban();
     this.buildObstacles();
     this.initParticles();
 
@@ -151,6 +156,7 @@ export class OfficeScene {
     this.tryLoadCustomModel();
     this.monsterReady=this.loadMonster();
     void this.loadCity();
+    this.suburbanReady=this.loadSuburban();
     this.blockersReady=this.loadBlockers();
 
     canvas.dataset.renderMode = '3d';
@@ -168,6 +174,9 @@ export class OfficeScene {
     try {
       thumbnails=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
       thumbnails.setSize(192,192);thumbnails.outputColorSpace=THREE.SRGBColorSpace;
+      const heart=createHeartModel(), lives=document.querySelector<HTMLElement>('#lives');
+      if(lives){lives.style.setProperty('--heart-art',`url("${modelThumbnail(heart,thumbnails)}")`);lives.dataset.heartModel='loaded';}
+      heart.traverse(child=>{if(child instanceof THREE.Mesh){child.geometry.dispose();(child.material as THREE.Material).dispose();}});
       const bugArt=document.querySelector<HTMLImageElement>('[data-model-art="bug"]');
       if(bugArt)bugArt.src=modelThumbnail(this.templates.get('bug')!,thumbnails);
     } catch { /* Model loading works even when a second context is unavailable. */ }
@@ -653,6 +662,31 @@ export class OfficeScene {
     }
   }
 
+  private async loadSuburban(){
+    const canvas=this.renderer.domElement;canvas.dataset.suburbanModel='loading';
+    try{
+      this.suburbanEnvironment=await loadSuburbanEnvironment(material=>this.applyCurvature(material));
+      this.suburban.add(this.suburbanEnvironment.group);canvas.dataset.suburbanModel='loaded';return true;
+    }catch(error){canvas.dataset.suburbanModel='failed';console.error('Suburban assets could not load.',error);return false;}
+  }
+
+  private buildSuburban(){
+    const batch=new Batch();
+    const add=(color:string,p:Vector,s:Vector)=>batch.add(this.box,this.material(color),p,s);
+    add('#83ae68',[0,-.11,0],[44,.18,8]);
+    add('#606a70',[0,.005,0],[5.6,.025,8]);
+    for(const side of [-1,1]){
+      add('#d9d4c3',[side*3.05,.03,0],[.3,.08,8]);
+      add('#efead9',[side*2.7,.025,0],[.06,.018,8]);
+    }
+    for(const x of [-.8,.8])for(const z of [-2,2])add('#f2ebc9',[x,.025,z],[.045,.012,1.6]);
+    for(const {geometry,material}of batch.bake()){
+      const mesh=new THREE.InstancedMesh(geometry,material,SECTION_COUNT);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
+      this.suburbanChunks.push(mesh);this.suburban.add(mesh);
+    }
+  }
+
   private buildOutdoor() {
     const road = new Batch();
     const add = (mat: Material, p: Vector, s: Vector) => road.add(this.box, mat, p, s);
@@ -687,63 +721,6 @@ export class OfficeScene {
       this.outdoorFallback.add(mesh);
     }
     this.outdoor.add(this.outdoorFallback);
-  }
-
-  private buildEntrance() {
-    const g = this.entrance,
-      blue = this.material('#1974b7'),
-      red = this.material('#d34237'),
-      gray = this.material('#b5bab6'),
-      white = this.material('#e6e8df'),
-      dark = this.material('#24323b'),
-      orange = this.material('#e97b22'),
-      green = this.material('#28b842');
-    const box = (material: Material, p: Vector, s: Vector) => this.mesh(g, this.box, material, p, s);
-    box(this.material('#adb5ae'), [0, -0.08, 0], [35, 0.15, 22]);
-    for (let i = -10; i < 11; i++) box(this.material('#858f8c'), [i * 0.8, 0.004, 3], [0.012, 0.006, 12]);
-    for (let i = -3; i < 15; i++) box(this.material('#858f8c'), [0, 0.005, i * 0.8], [20, 0.006, 0.012]);
-
-    for (let unit = -1; unit <= 1; unit++) {
-      const x = unit * 7.5;
-      box(blue, [x, 5.3, -2.3], [7.4, 10.6, 2.8]);
-      for (const y of [5.2, 8.1]) {
-        box(this.material('#466d7a'), [x, y, -0.865], [5.9, 2.15, 0.05]);
-        for (const dx of [-2, -0.7, 0.7, 2]) box(white, [x + dx, y, -0.81], [0.04, 2.15, 0.05]);
-        box(white, [x, y, -0.81], [5.9, 0.04, 0.06]);
-      }
-      for (const dx of [-3.1, 3.1]) box(red, [x + dx, 5.5, -0.67], [0.21, 9.4, 0.44]);
-      box(blue, [x, 10.5, -1.15], [7.8, 0.25, 4.4]);
-    }
-    box(gray, [0, 2, -0.65], [7.2, 4, 0.65]);
-    box(blue, [0, 3.6, -0.13], [6.4, 1.1, 0.8]);
-    const signMat = new THREE.MeshBasicMaterial({ map: this.label('Fiuu', 512, 160) });
-    this.mesh(g, new THREE.PlaneGeometry(3.3, 0.99), signMat, [0.1, 3.63, 0.285]);
-    box(green, [0, 3.05, 0.3], [6.4, 0.1, 0.12]);
-    const glass = new THREE.MeshLambertMaterial({ color: '#86aab0', transparent: true, opacity: 0.35, depthWrite: false });
-    for (const side of [-1, 1]) {
-      box(glass, [side * 0.91, 1.5, -0.25], [1.78, 2.9, 0.04]);
-      for (const dx of [-1.8, 0, 1.8]) box(dark, [dx, 1.5, -0.18], [0.055, 3, 0.08]);
-      box(dark, [side * 0.13, 1.45, 0.01], [0.035, 0.8, 0.08]);
-      box(this.material('#719fbb'), [side * 0.9, 1, -0.16], [1.76, 0.27, 0.015]);
-    }
-    box(dark, [0, 2.98, -0.15], [3.7, 0.06, 0.09]);
-    box(this.material('#58666c'), [0, 0.04, 0.5], [3.8, 0.08, 0.9]);
-    box(orange, [-5.3, 1.8, -0.35], [3, 3.6, 0.3]);
-    for (const y of [0.35, 0.65]) box(white, [-5.3, y, -0.16], [3, 0.13, 0.03]);
-    box(green, [-5.3, 0.5, -0.13], [3, 0.13, 0.03]);
-
-    box(green, [-2.6, 3.7, 1.25], [1.65, 0.7, 0.2]);
-    box(blue, [-2.57, 3.76, 1.38], [1.65, 0.67, 0.18]);
-    this.mesh(g, new THREE.PlaneGeometry(1.5, 0.49), signMat, [-2.57, 3.76, 1.48]);
-    for (const x of [-3.16, -1.98]) box(dark, [x, 4.33, 1.3], [0.035, 0.65, 0.04]);
-    for (const x of [-3.45, 3.45]) box(gray, [x, 2.1, 0.9], [0.38, 4.2, 2.9]);
-    box(gray, [0, 4.37, 0.85], [7.3, 0.35, 3.2]);
-    box(this.material('#2785be'), [0, 0.07, 6.5], [30, 0.08, 2]);
-    const rail = this.material('#316c92');
-    box(rail, [0, 0.75, 5.4], [30, 0.04, 0.04]);
-    for (let x = -15; x < 15; x += 0.55) box(rail, [x, 0.41, 5.4], [0.025, 0.68, 0.025]);
-    box(white, [0, 1.8, -3.5], [6, 3.6, 0.2]);
-    box(this.material('#666f69'), [0, 0, -2.3], [6, 0.03, 4.5]);
   }
 
   private buildObstacles() {
@@ -922,16 +899,17 @@ export class OfficeScene {
 
     this.office.visible = this.view === 'office';
     this.outdoor.visible = this.view === 'outdoor';
-    this.entrance.visible = this.view === 'entrance';
-    this.actors.visible = !this.entrance.visible && !this.preview;
+    this.suburban.visible = this.view === 'suburban';
+    this.actors.visible = !this.preview;
     const moving = (active && !paused) || this.attract,
       pace = speedAt(state.elapsed) / 18;
 
-    if (!this.entrance.visible) {
+    {
       const distance = active || state.ended ? state.distance * WORLD_SCALE : clock * 1.2;
       const offset = distance % SECTION_LENGTH;
       if (this.outdoor.visible) this.city?.update(distance);
-      for (const chunk of this.office.visible ? this.chunks : this.outdoorChunks) {
+      if(this.suburban.visible)this.suburbanEnvironment?.update(distance);
+      for (const chunk of this.office.visible ? this.chunks : this.suburban.visible?this.suburbanChunks:this.outdoorChunks) {
         for (let i = 0; i < SECTION_COUNT; i++) {
           this.transform.position.set(0, 0, 8 - i * SECTION_LENGTH + offset);
           this.transform.rotation.set(0, 0, 0);
@@ -1129,12 +1107,6 @@ export class OfficeScene {
       fog.near = this.office.visible ? 28 : 42;
       fog.far = this.office.visible ? 90 : 125;
       (this.scene.background as THREE.Color).copy(fog.color);
-    } else {
-      this.camera.position.set(9 + Math.sin(clock * 0.13) * 0.4, 5.1, 15);
-      this.camera.lookAt(-0.5, 3, -0.6);
-      this.camera.rotation.z = 0;
-      (this.scene.fog as THREE.Fog).color.set('#d6e1e3');
-      this.scene.background = new THREE.Color('#d6e1e3');
     }
 
     this.renderer.render(this.scene, this.camera);

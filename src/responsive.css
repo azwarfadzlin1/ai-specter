@@ -11,6 +11,29 @@ canvas#game { min-width:0; max-width:100%; }
 dialog { max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); overflow-y:auto; overflow-wrap:anywhere; }
 dialog canvas, dialog img { max-width:100%; height:auto; }
 
+/* Size the title to its column instead of letting FRAUD paint over the game. */
+@media(min-width:701px){
+  body[data-screen=landing] .layout { grid-template-columns:clamp(180px,19vw,280px) minmax(0,1fr); }
+  body[data-screen=landing] h1 { font-size:clamp(68px,7vw,108px); letter-spacing:-2px; transform:none; }
+}
+.welcome-card h2, .threat-card span, .panel-heading h2 { overflow-wrap:anywhere; min-width:0; }
+.game-topline > span { min-width:0; }
+#route-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* The shared thumbnail renderer gives these bevelled, extruded hearts real lighting. */
+#lives i { display:block; width:28px; height:32px; clip-path:none; border:0; border-radius:0; background:none; box-shadow:none; color:#ff397f; font:32px/1 sans-serif; text-align:center; filter:drop-shadow(0 2px 3px #500b30aa); }
+#lives[data-heart-model=loaded] i { color:transparent; background:var(--heart-art) center/contain no-repeat; }
+#lives i.lost { background-color:transparent; opacity:.3; filter:grayscale(1) brightness(.65); }
+
+body[data-screen=landing] .hud, body[data-screen=landing] .speed-hud, body[data-screen=landing] .chase-hud { display:none; }
+body[data-screen=playing] .hud { inset:0; display:block; z-index:8; }
+body[data-screen=playing] .hud .hud-score { position:absolute; top:20px; left:20px; margin:0; }
+body[data-screen=playing] .hud .hud-coins { position:absolute; top:20px; right:82px; margin:0; }
+body[data-screen=playing] .hud #pause { position:absolute; top:20px; right:20px; left:auto; z-index:10; pointer-events:auto; }
+body[data-screen=playing] .speed-hud { left:20px!important; top:100px!important; transform:none; }
+body[data-screen=playing] .chase-hud { top:100px; right:20px!important; left:auto!important; bottom:auto!important; width:auto; padding:0!important; transform:none; z-index:7; pointer-events:none; }
+body[data-screen=playing] .chase-hud > span { display:none; }
+
 @media(max-width:700px), (max-height:530px) and (pointer:coarse) {
   .topbar { padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)); }
   .top-actions { gap:6px; flex-shrink:0; }
@@ -49,6 +72,22 @@ dialog canvas, dialog img { max-width:100%; height:auto; }
   body[data-screen=playing] .layout { display:block; width:100%; height:100%; max-width:none; margin:0; padding:0; }
   body[data-screen=playing] .game-section { width:100%; height:100%; }
   body[data-screen=playing] .game-frame { width:100%; height:100%; min-height:0; border:0; border-radius:0; }
+  body[data-screen=playing] .hud #pause { top:calc(env(safe-area-inset-top) + 16px); left:calc(env(safe-area-inset-left) + 14px); right:auto; width:42px; height:44px; }
+  body[data-screen=playing] .hud .hud-coins { top:calc(env(safe-area-inset-top) + 16px); right:calc(env(safe-area-inset-right) + 14px); }
+  body[data-screen=playing] .hud .hud-score { top:calc(env(safe-area-inset-top) + 90px); left:14px; }
+  body[data-screen=playing] .speed-hud { top:calc(env(safe-area-inset-top) + 95px)!important; left:50%!important; transform:translateX(-50%); }
+  body[data-screen=playing] .chase-hud { top:calc(env(safe-area-inset-top) + 100px); right:14px!important; }
+  #lives { gap:3px; }
+  #lives i { width:25px; height:29px; }
+}
+
+@media(max-height:530px) and (orientation:landscape){
+  body[data-screen=playing] .mobile-game-brand { display:none; }
+  body[data-screen=playing] .hud #pause { top:calc(env(safe-area-inset-top) + 12px); left:calc(env(safe-area-inset-left) + 12px); right:auto; }
+  body[data-screen=playing] .hud .hud-score { top:calc(env(safe-area-inset-top) + 12px); left:calc(env(safe-area-inset-left) + 72px); }
+  body[data-screen=playing] .hud .hud-coins { top:calc(env(safe-area-inset-top) + 12px); right:calc(env(safe-area-inset-right) + 12px); }
+  body[data-screen=playing] .speed-hud { top:calc(env(safe-area-inset-top) + 82px)!important; left:calc(env(safe-area-inset-left) + 12px)!important; transform:none; }
+  body[data-screen=playing] .chase-hud { top:calc(env(safe-area-inset-top) + 82px); right:calc(env(safe-area-inset-right) + 12px)!important; }
 }
 
 @media(max-width:360px) {

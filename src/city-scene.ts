@@ -10,7 +10,8 @@ export type CityModel = typeof CITY_MODELS[number];
 export const CITY_TEXTURE_URL = '/models/city/Textures/colormap.png';
 export const CITY_BLOCK_LENGTH = 48;
 const BLOCK_COUNT = 4;
-type Placement = { x: number; z: number; scale: number; yaw: number };
+export type Placement = { x: number; z: number; scale: number; yaw: number };
+export interface SceneryLayout { name:string; models:readonly string[]; blockLength:number; placements:(name:string)=>Placement[] }
 
 export function cityPlacements(name: CityModel): Placement[] {
   const placements: Placement[] = [];
@@ -41,16 +42,19 @@ export class CityEnvironment {
   private batches: { mesh: THREE.InstancedMesh; placements: Placement[] }[] = [];
   private transform = new THREE.Object3D();
 
-  constructor(models: Map<CityModel, THREE.Group>, decorate: (material: THREE.Material) => void) {
-    this.group.name = 'Kenney Commercial District';
+  private blockLength:number;
+  constructor(models: ReadonlyMap<string, THREE.Group>, decorate: (material: THREE.Material) => void,
+    layout:SceneryLayout={name:'Kenney Commercial District',models:CITY_MODELS,blockLength:CITY_BLOCK_LENGTH,placements:name=>cityPlacements(name as CityModel)}) {
+    this.blockLength=layout.blockLength;
+    this.group.name = layout.name;
     const decorated = new Set<THREE.Material>();
-    for (const name of CITY_MODELS) {
+    for (const name of layout.models) {
       const model = models.get(name)!;
       model.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(model);
       const centre = bounds.getCenter(new THREE.Vector3());
       const origin = new THREE.Matrix4().makeTranslation(-centre.x, -bounds.min.y, -centre.z);
-      const placements = cityPlacements(name);
+      const placements = layout.placements(name);
       model.traverse(child => {
         if (!(child instanceof THREE.Mesh)) return;
         const geometry = child.geometry.clone().applyMatrix4(child.matrixWorld).applyMatrix4(origin);
@@ -70,11 +74,11 @@ export class CityEnvironment {
   }
 
   update(distance: number) {
-    const offset = ((distance % CITY_BLOCK_LENGTH) + CITY_BLOCK_LENGTH) % CITY_BLOCK_LENGTH;
+    const offset = ((distance % this.blockLength) + this.blockLength) % this.blockLength;
     for (const { mesh, placements } of this.batches) {
       let index = 0;
       for (let block = 0; block < BLOCK_COUNT; block++) for (const placement of placements) {
-        this.transform.position.set(placement.x, 0, 16 - block * CITY_BLOCK_LENGTH + offset + placement.z);
+        this.transform.position.set(placement.x, 0, 16 - block * this.blockLength + offset + placement.z);
         this.transform.rotation.set(0, placement.yaw, 0);
         this.transform.scale.setScalar(placement.scale);
         this.transform.updateMatrix();
