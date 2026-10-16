@@ -1,4 +1,5 @@
 import './style.css';
+import './neon.css';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
 import { CATCH_REVEAL_MS } from './chase.ts';
@@ -28,6 +29,8 @@ const bestKey = (name:string) => `fraudrun:best:${playerNameKey(name)}`;
 let best = Number(storage.get(bestKey(nickname))||0), lastScore=0;
 let audio:AudioContext|null=null;
 const displayMode = new URLSearchParams(location.search).get('display') === 'leaderboard';
+let screen: 'landing' | 'setup' | 'playing' = 'landing';
+document.body.dataset.screen = displayMode ? 'display' : screen;
 
 document.querySelector('#app')!.innerHTML = `
   <header class="topbar">
@@ -38,21 +41,25 @@ document.querySelector('#app')!.innerHTML = `
     <section class="intro">
       <div class="eyebrow"><span class="tiny-line"></span> THE AI SPECTRE ARCADE</div>
       <h1>FRAUD<br><span>RUN</span><span class="title-period">.</span></h1>
-      <p class="intro-description">Your office. A whole new chase.<br>Run through Fiuu HQ. Dodge the chaos.<br>Make your way to the top.</p>
+      <div class="enemy-deck" aria-label="Know your enemies">
+        <div class="threat-card bug-card"><span>Bug Drone<small>DODGE</small></span><img data-model-art="bug" alt="Purple bug drone"/></div>
+        <div class="threat-card firewall-card"><span>Laser Firewall<small>SLIDE OR DODGE</small></span><img data-model-art="firewall" alt="Red laser firewall"/></div>
+        <div class="threat-card trap-card"><span>Fraud Trap<small>KEEP CLEAR</small></span><img data-model-art="fraud" alt="Neon fraud trap"/></div>
+      </div><div class="keyboard-guide"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>↔ ARROWS</span></div><p>SWIPE TO PLAY ON MOBILE</p></div><p class="intro-description">Your office. A whole new chase.<br>Run through Fiuu HQ. Dodge the chaos.<br>Make your way to the top.</p>
       <div class="event-tag">22 OCT 2026 <span>/</span> FIUU DAY</div>
       <div class="mission-card"><div class="mission-icon">${icon('bolt')}</div><div><strong>It only gets faster.</strong><p>The longer you survive, the faster the city moves. How long can you last?</p></div></div>
       <div class="how-to"><h2>YOUR SURVIVAL GUIDE</h2><div><span class="guide-key">↔</span><p><strong>Switch lanes</strong><span>Swipe left / right · A / D</span></p></div><div><span class="guide-key">↑</span><p><strong>Jump barriers</strong><span>Swipe up · W / Space</span></p></div><div><span class="guide-key">↓</span><p><strong>Slide under firewalls</strong><span>Swipe down · S</span></p></div></div>
       <div class="best-card"><span>YOUR PERSONAL BEST</span><strong id="personal-best">${format(best)}<small>PTS</small></strong></div>
     </section>
     <section class="game-section" aria-label="Fraud Run game">
-      <div class="game-topline"><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
+      <div class="game-topline"><button id="arcade-home" aria-label="Back to arcade">← ARCADE</button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
       <div class="route-picker"><label for="route">CHOOSE YOUR TRAIL</label><select id="route"><option value="office">Inside Fiuu HQ</option><option value="outdoor">City · Commercial District</option></select></div>
       <div class="scene-toolbar" aria-label="Environment previews"><button id="preview-office">Explore office</button><button id="preview-outdoor">Explore city</button><button id="preview-entrance">See entrance</button><button id="back-game" hidden>Back to game ${icon('arrow')}</button></div>
       <div class="game-frame">
-        <canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
-        <div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
+        <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
+        <div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><div class="speed-track"><i id="speed-fill"></i></div></div>
-        <div class="overlay" id="welcome"><div class="welcome-card"><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>Your next<br>high score awaits.</h2><p>Collect tokens. Dodge bugs & fraud.<br>Three hits and the monster catches you.</p><form id="start-form"><label for="nickname">WHAT SHOULD WE CALL YOU?</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><div class="form-error" id="start-error" role="status"></div></div></div>
+        <div class="overlay" id="welcome"><div class="welcome-card"><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Dodge bugs & fraud.<br>Three hits and the monster catches you.</p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><button type="button" class="avatar-link" id="setup-back">← Back to arcade</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="countdown" hidden><div class="countdown-number" id="countdown-number">3</div><p>GET READY TO RUN</p></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
@@ -97,6 +104,18 @@ const game = new RunnerGame($('#game'), {
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
 game.color=runnerColor;game.setPortrait(portrait);
+function setScreen(next: 'landing' | 'setup' | 'playing') {
+  screen=next;document.body.dataset.screen=displayMode?'display':next;
+  if(game.office)game.office.attract=next==='landing'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(game.office&&next!=='playing'){game.office.preview=false;game.office.view=game.route;$('#back-game').hidden=true;for(const id of ['#preview-office','#preview-outdoor','#preview-entrance'])$(id).classList.remove('selected');}
+  if(next==='setup') { $('#welcome').hidden=false;$('#result').hidden=true; }
+  requestAnimationFrame(()=>{game.resize();if(next==='setup'&&window.innerWidth>700)$<HTMLInputElement>('#nickname').focus({preventScroll:true});});
+  void refreshLeaderboard();
+}
+if(game.office)game.office.attract=!displayMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('#enter-game').onclick=()=>setScreen('setup');
+function backToArcade(){if(countdown||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
+$('#setup-back').onclick=backToArcade;$('#arcade-home').onclick=backToArcade;
 let previewReturn:'welcome'|'result'='welcome';
 function selectRoute(route:'office'|'outdoor'){
   game.route=route;if(game.office)game.office.view=route;
@@ -150,7 +169,7 @@ async function startRun() {
   try {
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
-    countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
+    setScreen('playing');countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
     $<HTMLButtonElement>('#preview-office').disabled=true;$<HTMLButtonElement>('#preview-entrance').disabled=true;
     $<HTMLButtonElement>('#preview-outdoor').disabled=true;$<HTMLSelectElement>('#route').disabled=true;
     game.state={...game.state,elapsed:0,distance:0,coins:0,lives:3,lane:1,visualLane:1,jump:0,slide:0,entities:[],ended:false};
@@ -159,7 +178,7 @@ async function startRun() {
   if(!countdown)return;
   if(window.innerWidth<760) $('.game-section').scrollIntoView({behavior:'smooth',block:'start'});
   for(const value of ['3','2','1','GO']) {$('#countdown-number').textContent=value;tone(value==='GO'?880:440,.12);await wait(value==='GO'?350:750);}
-  $('#countdown').hidden=true;countdown=false;$('#pause').hidden=false;game.start();
+  $('#countdown').hidden=true;countdown=false;$('#pause').hidden=false;game.canvas.focus({preventScroll:true});game.start();
   if(document.hidden)togglePause();
 }
 function togglePause() {if(!game.active)return;game.paused=!game.paused;$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
@@ -194,14 +213,14 @@ async function saveRun() {
 }
 $('#retry-save').onclick=()=>void saveRun();
 $('#again').onclick=()=>{if(finishing){$('#save-status').textContent='Retry saving first, or choose Change runner to discard this unsaved run.';return;}$('#result').hidden=true;$('#welcome').hidden=false;void startRun();};
-$('#change-runner').onclick=()=>{finishing=null;$('#result').hidden=true;$('#welcome').hidden=false;};
+$('#change-runner').onclick=()=>{finishing=null;setScreen('setup');};
 document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.addEventListener('pointerdown',e=>{e.preventDefault();game.input(button.dataset.action as 'left');}));
 let refreshing=false;
 async function refreshLeaderboard() {
   if(refreshing)return;refreshing=true;
   try {
     const data=await api('/api/leaderboard');const list=$('#leaderboard');list.replaceChildren();
-    data.entries.slice(0,displayMode?15:7).forEach((entry:{name:string;score:number},i:number)=>{
+    data.entries.slice(0,displayMode?15:screen==='landing'?3:7).forEach((entry:{name:string;score:number},i:number)=>{
       const li=document.createElement('li');li.className=`leaderboard-row rank-${i+1}`;
       const rank=document.createElement('span');rank.className='rank-number';rank.textContent=String(i+1).padStart(2,'0');
       const avatar=document.createElement('span');avatar.className='board-avatar';avatar.textContent=entry.name.slice(0,2).toUpperCase();

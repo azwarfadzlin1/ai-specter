@@ -4,6 +4,10 @@ A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D o
 
 ## Fiuu office environment
 
+The responsive arcade landing screen uses a live 3D neon office, lime/violet panels, rendered enemy thumbnails and the real leaderboard. **Let's Run** opens name/map setup before starting the countdown. Phone gameplay fills the dynamic viewport with safe-area-aware score, coins, speed and three shield indicators; pause and swipe controls remain available. The office's furnishings retain their layout with a dark palette and neon ceiling/floor strips. City scenery keeps its daylight materials.
+
+Uploaded `public/models/blocker/` GLBs replace the procedural firewall, fraud trap and coins, with fallbacks if loading fails. Coins remain fixed to their lane and disappear only on collection or after passing out of view. Pickup requires horizontal contact at the runner crossing point; jumping above the coin misses it. The same rules apply to both maps. There is no magnetic attraction, proximity scaling or sideways coin swoop.
+
 Choose **Inside Fiuu HQ** or **City · Commercial District** under **Choose your trail** before starting a run. Both are playable endless routes with the same speed, obstacles, controls and scoring. The shared leaderboard combines both routes. **Explore office** and **Explore city** preview and select a route; **See entrance** previews the front doors. **Back to game** returns to the menu on the selected route. The routes are separate choices, not a continuous transition through the front door.
 
 The office uses the reference's grey carpet tile pattern, white chairs, cream bench desks, orange drawer pedestals, glass partition and suspended strip lights. The entrance uses blue signage with green trim, glass double doors and black handles, plus the video's blue upper floors, red facade fins and blue walkway railing. Geometry and signage are stylized approximations, not measured architectural models or a supplied official vector logo. The aisle is widened for three-lane gameplay; the desks and chairs are scenery outside the collision lanes.

@@ -45,3 +45,17 @@ test('coins count once and frame rate does not change distance', () => {
   assert.ok(Math.abs(a.distance-b.distance)<.001);
   assert.equal(scoreFor(100.4,2),300);
 });
+
+test('coins require physical lane contact, remain visible when missed, and cannot be collected above their height', () => {
+  const missed=freshRun();missed.spawnIn=999;
+  missed.entities=[{id:1,lane:2,z:6.1,kind:'coin',checked:false}];
+  assert.equal(stepRun(missed,.05).collected,false);assert.equal(missed.coins,0);
+  assert.equal(missed.entities.length,1);assert.ok(missed.entities[0].z<6);
+  missed.lane=2;for(let i=0;i<3;i++)stepRun(missed,.05);assert.equal(missed.coins,0);
+  const jumping=freshRun();jumping.spawnIn=999;jumping.jump=.5;
+  jumping.entities=[{id:2,lane:1,z:6.1,kind:'coin',checked:false}];
+  assert.equal(stepRun(jumping,.05).collected,false);assert.equal(jumping.lives,3);assert.equal(jumping.entities.length,1);
+  const direct=freshRun();direct.spawnIn=999;direct.slide=.4;
+  direct.entities=[{id:3,lane:1,z:6.1,kind:'coin',checked:false}];
+  assert.equal(stepRun(direct,.05).collected,true);assert.equal(direct.coins,1);assert.equal(direct.entities.length,0);
+});

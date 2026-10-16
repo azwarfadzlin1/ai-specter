@@ -3,7 +3,7 @@ export const ACCELERATION = 0.2;
 export const MAX_SPEED = 63;
 export const MAX_RUN_SECONDS = 600;
 export type ObstacleKind = 'bug' | 'fraud' | 'barrier' | 'firewall' | 'coin';
-export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean }
+export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
   elapsed: number; distance: number; coins: number; lives: number; lane: number;
   visualLane: number; jump: number; slide: number; invincible: number;
@@ -58,15 +58,15 @@ export function stepRun(state: RunState, dt: number, random = Math.random): { hi
     entity.z -= delta;
     if (!entity.checked && before > 6 && entity.z <= 6) {
       entity.checked = true;
-      if (Math.abs(entity.lane - state.visualLane) < 0.44) {
-        if (entity.kind === 'coin') { state.coins++; collected = true; }
+      if (Math.abs(entity.lane - state.visualLane) < (entity.kind === 'coin' ? .32 : .44)) {
+        if (entity.kind === 'coin' && jumpHeight(state.jump) * 1.55 <= 1) { state.coins++; entity.collected = true; collected = true; }
         else if (state.invincible <= 0 && !avoids(entity.kind, state.jump, state.slide)) {
           state.lives--; state.invincible = 1.5; hit = true;
         }
       }
     }
   }
-  state.entities = state.entities.filter(e => e.z > -8 && !(e.checked && e.kind === 'coin'));
+  state.entities = state.entities.filter(e => e.z > -8 && !e.collected);
   state.ended = state.lives <= 0 || state.elapsed >= MAX_RUN_SECONDS;
   return { hit, collected };
 }
