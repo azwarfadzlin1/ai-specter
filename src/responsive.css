@@ -6,7 +6,7 @@ html { width:100%; overflow-x:clip; -webkit-text-size-adjust:100%; }
 body, #app { width:100%; min-width:0; overflow-x:clip; }
 .layout > *, .brand, .top-actions { min-width:0; }
 canvas#game { min-width:0; max-width:100%; }
-.overlay { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.overlay { min-height:0; overflow-y:auto; overscroll-behavior:contain; z-index:12; }
 .overlay > .welcome-card { flex-shrink:0; max-width:min(310px,100%); margin-block:auto; }
 dialog { max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); overflow-y:auto; overflow-wrap:anywhere; }
 dialog canvas, dialog img { max-width:100%; height:auto; }
