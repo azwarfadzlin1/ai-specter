@@ -101,7 +101,7 @@ let previewReturn:'welcome'|'result'='welcome';
 function selectRoute(route:'office'|'outdoor'){
   game.route=route;if(game.office)game.office.view=route;
   $<HTMLSelectElement>('#route').value=route;
-  $('#route-label').textContent=route==='office'?'FIUU HQ / OFFICE RUN':'FIUU HQ / BLUE WALKWAY';
+  $('#route-label').textContent=route==='office'?'FIUU HQ / OFFICE RUN':'FIUU CITY / COMMERCIAL DISTRICT';
   if(game.office?.preview){$('#preview-office').classList.toggle('selected',route==='office');$('#preview-outdoor').classList.toggle('selected',route==='outdoor');$('#preview-entrance').classList.remove('selected');}
 }
 $<HTMLSelectElement>('#route').onchange=()=>{if(!game.active&&!countdown)selectRoute($<HTMLSelectElement>('#route').value as 'office'|'outdoor');};
