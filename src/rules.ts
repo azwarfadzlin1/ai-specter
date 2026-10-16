@@ -26,7 +26,7 @@ export function avoids(kind: ObstacleKind, jump: number, slide: number) {
 }
 export function makeWave(state: RunState, random = Math.random): Entity[] {
   const safe = Math.floor(random() * 3);
-  const kinds: ObstacleKind[] = state.elapsed < 12 ? ['bug', 'barrier'] : ['bug', 'fraud', 'barrier', 'firewall'];
+  const kinds: ObstacleKind[] = state.elapsed < 12 ? ['fraud', 'firewall'] : ['bug', 'fraud', 'barrier', 'firewall'];
   const wave: Entity[] = [];
   for (let lane = 0; lane < 3; lane++) {
     if (lane !== safe && random() > 0.28) {

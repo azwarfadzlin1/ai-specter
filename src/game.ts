@@ -61,6 +61,7 @@ export class RunnerGame {
   }
   resize() {
     const bounds = this.canvas.getBoundingClientRect();
+    if(bounds.width<=0||bounds.height<=0)return;
     this.width = bounds.width; this.height = bounds.height;
     if (this.office) { this.office.resize(this.width, this.height); return; }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);

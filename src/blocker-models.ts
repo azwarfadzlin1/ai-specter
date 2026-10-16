@@ -8,6 +8,13 @@ export const BLOCKER_ASSETS = {
 } as const;
 export type BlockerModel = keyof typeof BLOCKER_ASSETS;
 
+// The same supplied laser asset becomes a low jump hurdle without another download.
+export function lowFirewall(firewall: THREE.Group) {
+  const hurdle=firewall.clone();
+  hurdle.name='barrier';hurdle.scale.y=.75/2.2;
+  return hurdle;
+}
+
 export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
   model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), centre=bounds.getCenter(new THREE.Vector3());

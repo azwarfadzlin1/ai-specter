@@ -1,5 +1,6 @@
 import './style.css';
 import './neon.css';
+import './responsive.css';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
 import { CATCH_REVEAL_MS } from './chase.ts';
@@ -105,7 +106,9 @@ const game = new RunnerGame($('#game'), {
 });
 game.color=runnerColor;game.setPortrait(portrait);
 function setScreen(next: 'landing' | 'setup' | 'playing') {
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   screen=next;document.body.dataset.screen=displayMode?'display':next;
+  window.scrollTo({top:0,left:0,behavior:'instant'});
   if(next!=='playing'&&!game.active){
     game.state=freshRun();game.paused=false;game.office?.resetRunnerAnimation();
     $('#score').textContent='0';$('#coins').textContent='0';$('#speed').textContent='1.0×';$('#distance').textContent='0 m';
@@ -172,6 +175,7 @@ async function startRun() {
   storage.set('fraudrun:name',nickname);$('#start-error').textContent='';
   const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='JOINING THE CHASE…';
   try {
+    if(game.office && !await game.office.blockersReady)throw new Error('The game models could not load. Check your connection and reload to try again.');
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
     setScreen('playing');countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
@@ -181,7 +185,6 @@ async function startRun() {
   } catch(error) {$('#start-error').textContent=error instanceof Error?error.message:'Could not start the game.';}
   finally{button.disabled=false;button.innerHTML=`LET’S RUN ${icon('arrow')}`;}
   if(!countdown)return;
-  if(window.innerWidth<760) $('.game-section').scrollIntoView({behavior:'smooth',block:'start'});
   for(const value of ['3','2','1','GO']) {$('#countdown-number').textContent=value;tone(value==='GO'?880:440,.12);await wait(value==='GO'?350:750);}
   $('#countdown').hidden=true;countdown=false;$('#pause').hidden=false;game.canvas.focus({preventScroll:true});game.start();
   if(document.hidden)togglePause();

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEONARD_URL, RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
 import { ACTIVE_CHASER } from './model-config.ts';
 import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
-import { BLOCKER_ASSETS, prepareBlocker, modelThumbnail, type BlockerModel } from './blocker-models.ts';
+import { BLOCKER_ASSETS, prepareBlocker, lowFirewall, modelThumbnail, type BlockerModel } from './blocker-models.ts';
 import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
 import { jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
 
@@ -64,6 +64,7 @@ export class OfficeScene {
   view: 'office' | 'outdoor' | 'entrance' = 'office';
   preview = false;
   attract = false;
+  readonly blockersReady: Promise<boolean>;
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
@@ -148,7 +149,7 @@ export class OfficeScene {
     this.tryLoadCustomModel();
     void this.loadMonster();
     void this.loadCity();
-    void this.loadBlockers();
+    this.blockersReady=this.loadBlockers();
 
     canvas.dataset.renderMode = '3d';
     canvas.addEventListener('webglcontextlost', event => {
@@ -187,12 +188,16 @@ export class OfficeScene {
         this.coins.visible=false;
       } else {
         this.templates.set(kind,model);this.pool.set(kind,[]);
-        for(const [id,object] of this.objects)if(object.userData.kind===kind){this.actors.remove(object);this.objects.delete(id);}
+        if(kind==='firewall'){
+          this.templates.set('barrier',lowFirewall(model));this.pool.set('barrier',[]);
+        }
+        for(const [id,object] of this.objects)if(object.userData.kind===kind||(kind==='firewall'&&object.userData.kind==='barrier')){this.actors.remove(object);this.objects.delete(id);}
       }
     }));
     thumbnails?.dispose();thumbnails?.forceContextLoss();
     canvas.dataset.blockerModels=results.every(r=>r.status==='fulfilled')?'loaded':'partial';
     results.forEach(r=>{if(r.status==='rejected')console.error('An obstacle model could not load; retaining its fallback.',r.reason);});
+    return results.every(r=>r.status==='fulfilled');
   }
 
   private applyCurvature(material: THREE.Material) {
@@ -951,6 +956,7 @@ export class OfficeScene {
         : [
             { id: -1, lane: 0, z: 30, kind: 'bug' as const, checked: false },
             { id: -2, lane: 2, z: 54, kind: 'fraud' as const, checked: false },
+            { id: -3, lane: 0, z: 72, kind: 'firewall' as const, checked: false },
             ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: 1, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
           ];
 

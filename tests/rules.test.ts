@@ -28,6 +28,18 @@ test('jump and slide only avoid their matching obstacles', () => {
   assert.equal(avoids('fraud',.45,.5),false);
   assert.equal(avoids('bug',.45,.5),false);
 });
+
+test('uploaded firewall and fraud trap can appear in the first wave', () => {
+  const seen=new Set();
+  for(const choice of [.3,.9]){
+    let calls=0;
+    const wave=makeWave(freshRun(),()=>calls++===0?0:choice);
+    for(const entity of wave)if(entity.kind!=='coin')seen.add(entity.kind);
+    assert.ok(wave.filter(e=>e.kind!=='coin').every(e=>e.kind==='firewall'||e.kind==='fraud'));
+    assert.ok(wave.filter(e=>e.kind==='coin').every(e=>e.lane===0));
+  }
+  assert.deepEqual([...seen].sort(),['firewall','fraud']);
+});
 test('collision crossing cannot be skipped; invulnerability avoids double punishment', () => {
   const state=freshRun();state.spawnIn=999;
   state.entities=[{id:1,lane:1,z:6.2,kind:'bug',checked:false},{id:2,lane:1,z:6.3,kind:'fraud',checked:false}];

@@ -1,0 +1,60 @@
+/* Keep the canvas and overlays inside their layout box, including mobile Safari. */
+html { width:100%; overflow-x:clip; -webkit-text-size-adjust:100%; }
+body, #app { width:100%; min-width:0; overflow-x:clip; }
+.layout > *, .brand, .top-actions { min-width:0; }
+canvas#game { min-width:0; max-width:100%; }
+.overlay { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.overlay > .welcome-card { flex-shrink:0; max-width:min(310px,100%); margin-block:auto; }
+dialog { max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); overflow-y:auto; overflow-wrap:anywhere; }
+dialog canvas, dialog img { max-width:100%; height:auto; }
+
+@media(max-width:700px), (max-height:530px) and (pointer:coarse) {
+  .topbar { padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)); }
+  .top-actions { gap:6px; flex-shrink:0; }
+  .brand { gap:8px; }
+  .brand-event { letter-spacing:0; }
+  .brand-divider { flex-shrink:0; }
+  input:not([type=checkbox],[type=file]), .route-picker select { font-size:16px; }
+  .route-picker { flex-wrap:wrap; gap:6px; }
+  .route-picker select { min-width:0; max-width:100%; flex:1 1 180px; }
+  .scene-toolbar { gap:5px; }
+  .scene-toolbar button { min-width:0; }
+  body[data-screen=landing] .layout { max-width:none; }
+  body[data-screen=landing] .game-frame { height:calc(100dvh - 136px); min-height:0; max-height:840px; }
+  body[data-screen=landing] .intro { max-width:calc(100% - 54px); }
+  body[data-screen=landing] .launch-strip { max-width:calc(100% - 24px); white-space:normal; width:100%; }
+  body[data-screen=landing] .launch-strip .primary { min-width:0; max-width:100%; }
+  body[data-screen=landing] .side-panel { min-width:0; }
+  .leaderboard-row { min-width:0; }
+  .board-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  body[data-screen=setup] .layout { height:calc(100dvh - 61px); padding:8px; max-width:none; }
+  body[data-screen=setup] .game-section { display:flex; flex-direction:column; height:100%; min-height:0; }
+  body[data-screen=setup] .game-section > :not(.game-frame) { flex-shrink:0; }
+  body[data-screen=setup] .game-frame { flex:1 1 0; height:auto; min-height:0; width:100%; }
+  body[data-screen=setup] .game-bottomline, body[data-screen=setup] .touch-controls { display:none; }
+  .overlay { padding:12px; justify-content:flex-start; }
+  .welcome-card { padding:18px; }
+  .welcome-card h2 { font-size:clamp(28px,6dvh,43px); margin-block:8px; }
+  .welcome-card p { margin-bottom:12px; }
+  .avatar-link { margin-top:10px; }
+  body[data-screen=playing] { position:fixed; inset:0; height:100dvh; overscroll-behavior:none; }
+  body[data-screen=playing] #app { height:100%; }
+  body[data-screen=playing] .topbar,
+  body[data-screen=playing] .game-topline,
+  body[data-screen=playing] .game-bottomline,
+  body[data-screen=playing] .touch-controls { display:none; }
+  body[data-screen=playing] .layout { display:block; width:100%; height:100%; max-width:none; margin:0; padding:0; }
+  body[data-screen=playing] .game-section { width:100%; height:100%; }
+  body[data-screen=playing] .game-frame { width:100%; height:100%; min-height:0; border:0; border-radius:0; }
+}
+
+@media(max-width:360px) {
+  .brand-event { display:none; }
+  .mobile-game-brand strong { font-size:24px; }
+  .hud .hud-score { left:8px; padding:7px 8px!important; }
+  .game-frame .hud-score strong { font-size:28px!important; }
+  .game-frame .speed-hud { padding:6px!important; }
+  .speed-hud strong { font-size:26px; }
+  .chase-hud { right:8px!important; }
+  #lives i { width:18px; height:23px; }
+}
