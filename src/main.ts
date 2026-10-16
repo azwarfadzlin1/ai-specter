@@ -185,6 +185,9 @@ async function startRun() {
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
     setScreen('playing');countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
+    $('#pause-overlay').hidden=true;$('#pause').hidden=true;$('#pause').innerHTML=icon('pause');$('#pause').setAttribute('aria-label','Pause game');
+    $('#score').textContent='0';$('#coins').textContent='0';$('#speed').textContent='1.0×';$('#distance').textContent='0 m';
+    [...$('#lives').children].forEach(life=>life.classList.remove('lost'));
     $<HTMLButtonElement>('#preview-office').disabled=true;$<HTMLButtonElement>('#preview-entrance').disabled=true;
     $<HTMLButtonElement>('#preview-outdoor').disabled=true;$<HTMLSelectElement>('#route').disabled=true;
     game.state={...game.state,elapsed:0,distance:0,coins:0,lives:3,lane:1,visualLane:1,jump:0,slide:0,entities:[],ended:false};
