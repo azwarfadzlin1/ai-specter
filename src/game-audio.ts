@@ -61,9 +61,10 @@ export class GameAudio {
   coin(){
     if(!this.enabled||this.phase!=='running'||!this.context)return;
     const now=this.context.currentTime;
-    this.coinStreak=now-this.lastCoin<=.9?(this.coinStreak+1)%COIN_PITCH_STEPS.length:0;
+    this.coinStreak=now-this.lastCoin<=.9?Math.min(this.coinStreak+1,COIN_PITCH_STEPS.length-1):0;
     this.lastCoin=now;this.effect('coin',.7,2**(COIN_PITCH_STEPS[this.coinStreak]/12));
   }
+  missCoin(){this.resetCoinStreak();}
   crash(){this.resetCoinStreak();if(this.phase==='running')this.effect('crash',.8);}
   pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}

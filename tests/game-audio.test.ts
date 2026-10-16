@@ -69,13 +69,14 @@ test('a final collision keeps its crash sound while ending music; mute still sto
   audio.setEnabled(false);assert.equal(sources[1].stopped,true);
 });
 
-test('each six-coin line plays six rising pitches, then starts the next sequence at base pitch',async()=>{
+test('consecutive pickups keep their pitch streak beyond six coins; misses and gaps reset it',async()=>{
   const {audio,context,sources}=fixture();await audio.unlock();audio.start();
   const rates:number[]=[];
   for(let i=0;i<6;i++){context.currentTime=i*.2;audio.coin();rates.push(sources.at(-1).playbackRate.value);}
   assert.equal(rates[0],1);assert.equal(new Set(rates).size,6);
   assert.ok(rates.every((rate,i)=>i===0||rate>rates[i-1]));assert.ok(rates[5]<1.8);
-  context.currentTime+=.2;audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
+  context.currentTime+=.2;audio.coin();assert.equal(sources.at(-1).playbackRate.value,rates[5]);
+  audio.missCoin();context.currentTime+=.2;audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
   context.currentTime+=.2;audio.coin();assert.ok(sources.at(-1).playbackRate.value>1);
   context.currentTime+=1.1;audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
   context.currentTime+=.2;audio.coin();audio.crash();audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);

@@ -62,6 +62,17 @@ test('coins count once and frame rate does not change distance', () => {
   assert.equal(scoreFor(100.4,2),300);
 });
 
+test('a missed coin resets the pickup streak once when it passes the runner',()=>{
+  const state=freshRun();state.spawnIn=999;
+  state.entities=[{id:1,lane:2,z:6.1,kind:'coin',checked:false}];
+  assert.deepEqual(stepRun(state,.05),{hit:false,collected:false,missedCoin:true});
+  assert.deepEqual(stepRun(state,.05),{hit:false,collected:false,missedCoin:false});
+  state.entities=[{id:2,lane:1,z:6.1,kind:'coin',checked:false}];
+  assert.deepEqual(stepRun(state,.05),{hit:false,collected:true,missedCoin:false});
+  state.entities=[{id:3,lane:1,z:6.1,kind:'coin',checked:false}];state.jump=.5;
+  assert.deepEqual(stepRun(state,.05),{hit:false,collected:false,missedCoin:true});
+});
+
 test('coins require physical lane contact, remain visible when missed, and cannot be collected above their height', () => {
   const missed=freshRun();missed.spawnIn=999;
   missed.entities=[{id:1,lane:2,z:6.1,kind:'coin',checked:false}];

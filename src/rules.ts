@@ -38,8 +38,8 @@ export function makeWave(state: RunState, random = Math.random): Entity[] {
   for (let i = 0; i < 6; i++) wave.push({ id: state.nextId++, lane: safe, z: 125 + i * 4, kind: 'coin', checked: false });
   return wave;
 }
-export function stepRun(state: RunState, dt: number, random = Math.random): { hit: boolean; collected: boolean } {
-  if (state.ended) return { hit: false, collected: false };
+export function stepRun(state: RunState, dt: number, random = Math.random): { hit: boolean; collected: boolean; missedCoin:boolean } {
+  if (state.ended) return { hit: false, collected: false, missedCoin:false };
   dt = Math.min(Math.max(dt, 0), 0.05);
   const previous = state.elapsed;
   state.elapsed = Math.min(MAX_RUN_SECONDS, state.elapsed + dt);
@@ -54,7 +54,7 @@ export function stepRun(state: RunState, dt: number, random = Math.random): { hi
     state.entities.push(...makeWave(state, random));
     state.spawnIn = Math.max(0.95, 1.7 - state.elapsed * 0.006);
   }
-  let hit = false, collected = false;
+  let hit = false, collected = false, missedCoin=false;
   for (const entity of state.entities) {
     const before = entity.z;
     entity.z -= delta;
@@ -67,9 +67,10 @@ export function stepRun(state: RunState, dt: number, random = Math.random): { hi
           state.lives--; state.invincible = 1.5; hit = true;
         }
       }
+      if(entity.kind==='coin'&&!entity.collected)missedCoin=true;
     }
   }
   state.entities = state.entities.filter(e => e.z > -8 && !e.collected);
   state.ended = state.lives <= 0 || state.elapsed >= MAX_RUN_SECONDS;
-  return { hit, collected };
+  return { hit, collected, missedCoin };
 }

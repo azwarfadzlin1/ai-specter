@@ -1,7 +1,7 @@
 import { freshRun, jumpHeight, stepRun, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
-export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'speed') => void; pause: () => void }
+export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed') => void; pause: () => void }
 export class RunnerGame {
   canvas: HTMLCanvasElement;
   ctx!: CanvasRenderingContext2D;
@@ -96,6 +96,7 @@ export class RunnerGame {
     if (!this.paused) this.clock += dt;
     if (this.active && !this.paused) {
       const events = stepRun(this.state, dt);
+      if(events.missedCoin)this.hooks.event('coinMiss');
       if (events.hit) { this.shake = 0.4; this.hooks.event('hit'); }
       if (events.collected) this.hooks.event('coin');
       const stage = Math.floor(this.state.elapsed / 20);
