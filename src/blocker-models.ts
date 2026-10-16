@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const BLOCKER_ASSETS = {
   firewall: '/models/blocker/firewall.glb',
@@ -19,7 +20,25 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
     model.position.sub(new THREE.Vector3(centre.x,bounds.min.y,centre.z));group.add(model);
     group.scale.set(1.35/size.x,(kind==='firewall'?2.2:1.5)/size.y,Math.min(1,.7/Math.max(size.z,.01)));
   }
-  group.updateMatrixWorld(true);return group;
+  group.updateMatrixWorld(true);
+  // Collapse dozens of separate exported pieces into one draw per material.
+  const batches=new Map<THREE.Material,THREE.BufferGeometry[]>();
+  group.traverse(child=>{
+    if(!(child instanceof THREE.Mesh)||Array.isArray(child.material))return;
+    let geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);
+    if(geometry.index){const indexed=geometry;geometry=indexed.toNonIndexed();indexed.dispose();}
+    for(const attribute of Object.keys(geometry.attributes))if(!['position','normal','uv'].includes(attribute))geometry.deleteAttribute(attribute);
+    if(!geometry.getAttribute('normal'))geometry.computeVertexNormals();
+    if(!geometry.getAttribute('uv'))geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count*2),2));
+    const list=batches.get(child.material)||[];list.push(geometry);batches.set(child.material,list);
+  });
+  const baked=new THREE.Group();baked.name=kind;baked.userData.asset=BLOCKER_ASSETS[kind];
+  for(const [material,geometries] of batches){
+    const geometry=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());
+    if(!geometry)throw new Error('Could not prepare obstacle geometry');
+    baked.add(new THREE.Mesh(geometry,material));
+  }
+  return baked;
 }
 
 export function modelThumbnail(model: THREE.Object3D, renderer: THREE.WebGLRenderer) {

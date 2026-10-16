@@ -3,7 +3,7 @@ import './neon.css';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
 import { CATCH_REVEAL_MS } from './chase.ts';
-import { scoreFor, speedAt, type RunState } from './rules.ts';
+import { freshRun, scoreFor, speedAt, type RunState } from './rules.ts';
 import { cleanPlayerName, playerNameKey } from './player-name.ts';
 
 const icons: Record<string,string> = {
@@ -35,7 +35,7 @@ document.body.dataset.screen = displayMode ? 'display' : screen;
 document.querySelector('#app')!.innerHTML = `
   <header class="topbar">
     <a class="brand" href="/" aria-label="Fiuu Fraud Run home"><span class="wordmark">fiuu<span>•</span></span><span class="brand-divider"></span><span class="brand-event">AI SPECTRE<span>FIUU DAY / 2026</span></span></a>
-    <div class="top-actions"><span class="event-pill"><i></i> THE CHASE IS ON</span><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top">${icon('qr')}<span>Play on your phone</span></button></div>
+    <div class="top-actions"><span class="event-pill"><i></i> THE CHASE IS ON</span><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top" aria-label="Play on your phone">${icon('qr')}<span>Play on your phone</span></button></div>
   </header>
   <main class="layout ${displayMode?'display-mode':''}">
     <section class="intro">
@@ -106,6 +106,11 @@ const game = new RunnerGame($('#game'), {
 game.color=runnerColor;game.setPortrait(portrait);
 function setScreen(next: 'landing' | 'setup' | 'playing') {
   screen=next;document.body.dataset.screen=displayMode?'display':next;
+  if(next!=='playing'&&!game.active){
+    game.state=freshRun();game.paused=false;game.office?.resetRunnerAnimation();
+    $('#score').textContent='0';$('#coins').textContent='0';$('#speed').textContent='1.0×';$('#distance').textContent='0 m';
+    [...$('#lives').children].forEach(life=>life.classList.remove('lost'));
+  }
   if(game.office)game.office.attract=next==='landing'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(game.office&&next!=='playing'){game.office.preview=false;game.office.view=game.route;$('#back-game').hidden=true;for(const id of ['#preview-office','#preview-outdoor','#preview-entrance'])$(id).classList.remove('selected');}
   if(next==='setup') { $('#welcome').hidden=false;$('#result').hidden=true; }
@@ -213,7 +218,7 @@ async function saveRun() {
 }
 $('#retry-save').onclick=()=>void saveRun();
 $('#again').onclick=()=>{if(finishing){$('#save-status').textContent='Retry saving first, or choose Change runner to discard this unsaved run.';return;}$('#result').hidden=true;$('#welcome').hidden=false;void startRun();};
-$('#change-runner').onclick=()=>{finishing=null;setScreen('setup');};
+$('#change-runner').onclick=()=>{finishing=null;nickname='';$<HTMLInputElement>('#nickname').value='';storage.remove('fraudrun:name');setScreen('setup');void loadPersonalBest();};
 document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.addEventListener('pointerdown',e=>{e.preventDefault();game.input(button.dataset.action as 'left');}));
 let refreshing=false;
 async function refreshLeaderboard() {
