@@ -472,7 +472,7 @@ export class OfficeScene {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(6.5, 4);
     texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-    const mat = new THREE.MeshStandardMaterial({ map: texture, color: '#263c58', metalness: .45, roughness: .34 });
+    const mat = new THREE.MeshLambertMaterial({ map: texture, color: '#b3b6b4' });
     this.applyCurvature(mat);
     return mat;
   }
@@ -510,30 +510,22 @@ export class OfficeScene {
 
   private buildOffice() {
     const b = new Batch(),
-      white = this.material('#34465b'),
-      cream = this.material('#33475d'),
-      orange = this.material('#69416e'),
-      wood = this.material('#27394c'),
-      metal = this.material('#435a70'),
-      dark = this.material('#111b2b'),
-      gray = this.material('#29384c');
+      white = this.material('#dddeda'),
+      cream = this.material('#efeee3'),
+      orange = this.material('#ba6d32'),
+      wood = this.material('#b6a17b'),
+      metal = this.material('#62686a'),
+      dark = this.material('#33383c'),
+      gray = this.material('#bbbdb6');
     const add = (mat: Material, p: Vector, s: Vector, r: Vector = [0, 0, 0]) => b.add(this.box, mat, p, s, r);
-    const glass = new THREE.MeshLambertMaterial({ color: '#39c3dd', transparent: true, opacity: 0.2, depthWrite: false });
+    const glass = new THREE.MeshLambertMaterial({ color: '#91abb0', transparent: true, opacity: 0.2, depthWrite: false });
     this.applyCurvature(glass);
-    const lamp = this.material('#baff56', 1.6);
-    for (const side of [-1, 1]) {
-      add(this.material('#baff4a', 2.4), [side * 2.0, 4.36, 0], [.11, .055, 8]);
-      add(this.material('#706cab', .3), [side * 2.0, 4.42, 0], [.24, .07, 8]);
-      add(this.material('#a967ff', 1.7), [side * 2.45, .017, 0], [.045, .018, 8]);
-      for (const z of [-3.8, 0, 3.8]) add(this.material('#52d3ef', 1.1), [side * 3.68, 2.0, z], [.035, 3.9, .045]);
-    }
-    for (const z of [-3, 1]) add(this.material('#aa65ff', 2.1), [0, 4.22, z], [3.6, .055, .075]);
-    for (const x of [-.8, .8]) for (const z of [-2.5, .5]) add(this.material('#c5eaff', .5), [x, .018, z], [.035, .012, 1.4]);
+    const lamp = this.material('#fffce6', 1.6);
     const floorGeometry = new THREE.PlaneGeometry(15, 8);
     floorGeometry.rotateX(-Math.PI / 2);
     b.add(floorGeometry, this.carpet(), [0, 0, 0]);
     floorGeometry.dispose();
-    const ceilingMat = new THREE.MeshBasicMaterial({ color: '#111a2a' });
+    const ceilingMat = new THREE.MeshBasicMaterial({ color: '#bcbeb8' });
     this.applyCurvature(ceilingMat);
     add(ceilingMat, [0, 4.65, 0], [15, 0.18, 8]);
     add(white, [7.5, 2.3, 0], [0.2, 4.6, 8]);
@@ -1116,7 +1108,7 @@ export class OfficeScene {
       }
 
       const fog = this.scene.fog as THREE.Fog;
-      fog.color.set(this.office.visible ? '#10172c' : '#c2dfed');
+      fog.color.set(this.office.visible ? '#bdc7c7' : '#c2dfed');
       fog.near = this.office.visible ? 28 : 42;
       fog.far = this.office.visible ? 90 : 125;
       (this.scene.background as THREE.Color).copy(fog.color);
