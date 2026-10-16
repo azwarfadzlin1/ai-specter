@@ -3,6 +3,7 @@ import './neon.css';
 import './responsive.css';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
+import { GameAudio } from './game-audio.ts';
 import { CATCH_REVEAL_MS } from './chase.ts';
 import { freshRun, scoreFor, speedAt, type RunState } from './rules.ts';
 import { cleanPlayerName, playerNameKey } from './player-name.ts';
@@ -23,12 +24,13 @@ const storage = { get(key:string) { try { return localStorage.getItem(key); } ca
 let nickname = storage.get('fraudrun:name') || '';
 let runnerColor = storage.get('fraudrun:color') || '#c4ff59';
 let portrait = storage.get('fraudrun:portrait');
-let soundOn = storage.get('fraudrun:sound') === 'true';
+let soundOn = storage.get('fraudrun:sound') !== 'false';
 let config = { aiEnabled:false, joinUrl:location.origin, public:false };
-let token = '', countdown = false, finishing:RunState|null = null, saving=false;
+let token = '', countdown = false, joining=false, finishing:RunState|null = null, saving=false;
 const bestKey = (name:string) => `fraudrun:best:${playerNameKey(name)}`;
 let best = Number(storage.get(bestKey(nickname))||0), lastScore=0;
 let audio:AudioContext|null=null;
+const gameAudio=new GameAudio(soundOn,message=>toast(message));
 const displayMode = new URLSearchParams(location.search).get('display') === 'leaderboard';
 let screen: 'landing' | 'setup' | 'playing' = 'landing';
 document.body.dataset.screen = displayMode ? 'display' : screen;
@@ -62,7 +64,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><div class="speed-track"><i id="speed-fill"></i></div></div>
         <div class="overlay" id="welcome"><div class="welcome-card"><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Dodge bugs & fraud.<br>Three hits and the monster catches you.</p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><button type="button" class="avatar-link" id="setup-back">← Back to arcade</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="countdown" hidden><div class="countdown-number" id="countdown-number">3</div><p>GET READY TO RUN</p></div>
-        <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button></div></div>
+        <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
         <div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives"><i></i><i></i><i></i></div></div>
@@ -101,7 +103,7 @@ const game = new RunnerGame($('#game'), {
     $('#distance').textContent=`${format(state.distance)} m`;
     [...$('#lives').children].forEach((life,i)=>life.classList.toggle('lost',i>=state.lives));
   },
-  event(kind) { if(kind==='coin')tone(880);if(kind==='hit'){tone(130,.2);toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`SPEED UP! ${(speedAt(game.state.elapsed)/18).toFixed(1)}×`);} },
+  event(kind) { if(kind==='coin')gameAudio.coin();if(kind==='hit'){tone(130,.2);toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`SPEED UP! ${(speedAt(game.state.elapsed)/18).toFixed(1)}×`);} },
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
 game.color=runnerColor;game.setPortrait(portrait);
@@ -122,7 +124,7 @@ function setScreen(next: 'landing' | 'setup' | 'playing') {
 }
 if(game.office)game.office.attract=!displayMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 $('#enter-game').onclick=()=>setScreen('setup');
-function backToArcade(){if(countdown||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
+function backToArcade(){if(joining||countdown||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
 $('#setup-back').onclick=backToArcade;$('#arcade-home').onclick=backToArcade;
 let previewReturn:'welcome'|'result'='welcome';
 function selectRoute(route:'office'|'outdoor'){
@@ -144,8 +146,10 @@ function previewEnvironment(view:'office'|'outdoor'|'entrance'){
 }
 $('#preview-office').onclick=()=>previewEnvironment('office');$('#preview-outdoor').onclick=()=>previewEnvironment('outdoor');$('#preview-entrance').onclick=()=>previewEnvironment('entrance');
 $('#back-game').onclick=()=>{if(game.office){game.office.preview=false;game.office.view=game.route;}$('#'+previewReturn).hidden=false;$('#hud').hidden=false;$('.speed-hud').hidden=false;$('.chase-hud').hidden=false;$('#back-game').hidden=true;$('#preview-office').classList.remove('selected');$('#preview-outdoor').classList.remove('selected');$('#preview-entrance').classList.remove('selected');};
-function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#sound').setAttribute('aria-label',soundOn?'Mute sound':'Enable sound');$('#sound').setAttribute('aria-pressed',String(soundOn)); }
-updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));updateSound();if(soundOn)tone(520);};
+function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#sound').setAttribute('aria-label',soundOn?'Mute sound':'Enable sound');$('#sound').setAttribute('aria-pressed',String(soundOn));$('#pause-sound').textContent=soundOn?'Mute sound':'Enable sound'; }
+updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);};
+$('#pause-sound').onclick=()=>$('#sound').click();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)gameAudio.pause();});
 async function api(path:string,input?:unknown) {
   const response=await fetch(path,{method:input?'POST':'GET',headers:input?{'Content-Type':'application/json'}:undefined,body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(path==='/api/avatar'?190000:12000)});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not connect. Please try again.');return result;
@@ -168,14 +172,16 @@ $('#nickname').addEventListener('input',()=>{bestLookup++;clearTimeout(bestTimer
 void loadPersonalBest();
 $('#start-form').addEventListener('submit',event=>{event.preventDefault();void startRun();});
 async function startRun() {
-  if(countdown||game.active||saving)return;
+  if(joining||countdown||game.active||saving)return;
   bestLookup++;
   const input=$<HTMLInputElement>('#nickname');nickname=cleanPlayerName(input.value);
   if(nickname.length<2||nickname.length>18){$('#start-error').textContent='Choose a nickname with 2–18 characters.';return;}
+  joining=true;const audioReady=gameAudio.unlock();
   storage.set('fraudrun:name',nickname);$('#start-error').textContent='';
   const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='JOINING THE CHASE…';
   try {
     if(game.office && !await game.office.blockersReady)throw new Error('The game models could not load. Check your connection and reload to try again.');
+    await Promise.all([audioReady,game.office?.monsterReady]);
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
     setScreen('playing');countdown=true;$('#welcome').hidden=true;$('#result').hidden=true;$('#countdown').hidden=false;
@@ -183,16 +189,21 @@ async function startRun() {
     $<HTMLButtonElement>('#preview-outdoor').disabled=true;$<HTMLSelectElement>('#route').disabled=true;
     game.state={...game.state,elapsed:0,distance:0,coins:0,lives:3,lane:1,visualLane:1,jump:0,slide:0,entities:[],ended:false};
   } catch(error) {$('#start-error').textContent=error instanceof Error?error.message:'Could not start the game.';}
-  finally{button.disabled=false;button.innerHTML=`LET’S RUN ${icon('arrow')}`;}
+  finally{joining=false;button.disabled=false;button.innerHTML=`LET’S RUN ${icon('arrow')}`;}
   if(!countdown)return;
-  for(const value of ['3','2','1','GO']) {$('#countdown-number').textContent=value;tone(value==='GO'?880:440,.12);await wait(value==='GO'?350:750);}
+  game.office?.setMonsterIntro(true);gameAudio.beginIntro();
+  $('#countdown').classList.add('monster-intro');$('#countdown p').textContent='THE MONSTER IS ON YOUR TAIL';
+  for(const value of ['3','2','1','GO']) {$('#countdown-number').textContent=value;await wait(value==='GO'?350:750);}
+  game.office?.setMonsterIntro(false);$('#countdown').classList.remove('monster-intro');
   $('#countdown').hidden=true;countdown=false;$('#pause').hidden=false;game.canvas.focus({preventScroll:true});game.start();
+  gameAudio.start();
   if(document.hidden)togglePause();
 }
-function togglePause() {if(!game.active)return;game.paused=!game.paused;$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
+function togglePause() {if(!game.active)return;game.paused=!game.paused;if(game.paused)gameAudio.pause();else gameAudio.resume();$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
 $('#pause').onclick=togglePause;$('#resume').onclick=togglePause;
 $('#quit').onclick=()=>{game.stop();$('#pause-overlay').hidden=true;void finishRun({...game.state});};
 async function finishRun(state:RunState) {
+  gameAudio.end();
   $<HTMLButtonElement>('#preview-office').disabled=false;$<HTMLButtonElement>('#preview-entrance').disabled=false;
   $<HTMLButtonElement>('#preview-outdoor').disabled=false;$<HTMLSelectElement>('#route').disabled=false;
   $('#pause').hidden=true;$('#pause-overlay').hidden=true;game.paused=false;finishing=state;

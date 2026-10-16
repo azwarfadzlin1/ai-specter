@@ -65,6 +65,8 @@ export class OfficeScene {
   preview = false;
   attract = false;
   readonly blockersReady: Promise<boolean>;
+  readonly monsterReady: Promise<void>;
+  private monsterIntro=false;
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
@@ -147,7 +149,7 @@ export class OfficeScene {
     this.actors.add(this.coins);
 
     this.tryLoadCustomModel();
-    void this.loadMonster();
+    this.monsterReady=this.loadMonster();
     void this.loadCity();
     this.blockersReady=this.loadBlockers();
 
@@ -283,6 +285,16 @@ export class OfficeScene {
     } catch (error) {
       canvas.dataset.runnerModel = 'fallback';
       console.error('Leonard could not be loaded; keeping the fallback runner.', error);
+    }
+  }
+
+  setMonsterIntro(visible:boolean) {
+    this.monsterIntro=visible;
+    this.renderer.domElement.dataset.monsterIntro=String(visible);
+    if(!visible){
+      this.camera.fov=59;
+      this.camera.position.set(0,3.12,Math.max(7.2,2.35/(Math.tan(59*Math.PI/360)*this.camera.aspect)));
+      this.camera.lookAt(0,1.35,-14);
     }
   }
 
@@ -1054,8 +1066,8 @@ export class OfficeScene {
       // gets a short animated catch before the results overlay is shown.
       const caught = state.ended && state.lives <= 0;
       const catchAnimating = caught && this.monsterCatchTime < CATCH_REVEAL_MS / 1000;
-      const chaseMoving = !paused && (moving || catchAnimating);
-      this.monster.visible = !this.preview && state.lives < 3;
+      const chaseMoving = !paused && (moving || catchAnimating || this.monsterIntro);
+      this.monster.visible = !this.preview && (state.lives < 3 || this.monsterIntro);
       if (state.lives >= 3) {
         this.monsterGap = INITIAL_CHASE_GAP;
         this.monsterCatchTime = 0;
@@ -1064,7 +1076,7 @@ export class OfficeScene {
         this.monsterX = THREE.MathUtils.lerp(this.monsterX, runnerWorldX, 1 - Math.exp(-10 * dt));
         if (caught) this.monsterCatchTime += dt;
       }
-      this.monster.position.set(this.monsterX, 0, this.monsterGap);
+      this.monster.position.set(this.monsterIntro?0:this.monsterX, 0, this.monsterIntro?2.8:this.monsterGap);
       this.monster.rotation.y = RUNNER_FORWARD_YAW;
       if (chaseMoving && this.monster.visible) {
         this.monsterCrawl?.setEffectiveTimeScale(1 + (pace - 1) * .24 + (3 - state.lives) * .12);
@@ -1105,6 +1117,11 @@ export class OfficeScene {
         this.camera.position.set(0.2, 2.4, 6);
         this.camera.lookAt(0, 1.9, -25);
         this.camera.rotation.z = 0;
+      }
+      if(this.monsterIntro){
+        this.camera.position.set(3.2,2.1,-2.5);
+        this.camera.lookAt(0,1,2.5);
+        this.camera.rotation.z=0;
       }
 
       const fog = this.scene.fog as THREE.Fog;
