@@ -10,9 +10,24 @@ export const OBSTACLE_WIDTHS={guardrail:1.45,mine:.95,cone:.75,firewall:1.45,red
 export const SLIDE_CLEARANCE:Partial<Record<keyof typeof OBSTACLE_HEIGHTS,number>>={firewall:.9,whiteBarrier:.95,bullet:1,ramp:.95};
 export function hazardInstruction(kind:keyof typeof OBSTACLE_HEIGHTS){return kind in SLIDE_CLEARANCE?'SLIDE OR DODGE':'JUMP OR DODGE';}
 export type ObstacleKind = keyof typeof OBSTACLE_HEIGHTS | 'coin';
+export const DIFFICULTY_STAGES=[
+  {at:0,level:1,name:'WARMUP',rows:1,gap:2.4,density:1,forcedEvery:0},
+  {at:20,level:2,name:'BUILDUP',rows:1,gap:1.65,density:1.65,forcedEvery:0},
+  {at:45,level:3,name:'RUSH',rows:2,gap:.85,density:2,forcedEvery:0},
+  {at:90,level:4,name:'EXPERT',rows:3,gap:.74,density:2,forcedEvery:3},
+  {at:150,level:5,name:'EXTREME',rows:3,gap:.64,density:2,forcedEvery:2},
+  {at:225,level:6,name:'RELENTLESS',rows:4,gap:.56,density:2,forcedEvery:1},
+  {at:330,level:7,name:'OVERDRIVE',rows:5,gap:.51,density:2,forcedEvery:1},
+  {at:450,level:8,name:'FINAL FORM',rows:5,gap:.47,density:2,forcedEvery:1}
+] as const;
+export function difficultyAt(seconds:number){
+  for(let i=DIFFICULTY_STAGES.length-1;i>=0;i--)if(seconds>=DIFFICULTY_STAGES[i].at)return DIFFICULTY_STAGES[i];
+  return DIFFICULTY_STAGES[0];
+}
+export function waveInterval(seconds:number){const stage=difficultyAt(seconds);return stage.rows*stage.gap;}
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
-  route:RunMap; elapsed: number; distance: number; coins: number; lives: number; lane: number;
+  route:RunMap; lastSafeLane:number; waveCount:number; elapsed: number; distance: number; coins: number; lives: number; lane: number;
   visualLane: number; jump: number; slide: number; invincible: number;
   entities: Entity[]; spawnIn: number; nextId: number; ended: boolean;
 }
@@ -24,7 +39,7 @@ export function distanceAt(seconds: number) {
 }
 export function scoreFor(distance: number, coins: number) { return Math.floor(distance * 2) + coins * 50; }
 export function freshRun(route:RunMap='office'): RunState {
-  return { route, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
+  return { route, lastSafeLane:1, waveCount:0, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
     jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
@@ -33,15 +48,30 @@ export function avoids(kind: ObstacleKind, jump: number, slide: number) {
   return kind === 'coin' || jumpHeight(jump)*1.55 > OBSTACLE_HEIGHTS[kind]+.08;
 }
 export function makeWave(state: RunState, random = Math.random): Entity[] {
-  const safe = Math.floor(random() * 3);
-  const kinds = MAP_HAZARDS[state.route];
-  const wave: Entity[] = [];
-  for (let lane = 0; lane < 3; lane++) {
-    if (lane !== safe && random() > 0.28) {
-      wave.push({ id: state.nextId++, lane, z: 125, kind: kinds[Math.floor(random() * kinds.length)], checked: false });
+  const stage=difficultyAt(state.elapsed),kinds=MAP_HAZARDS[state.route],wave:Entity[]=[];
+  const pick=<T>(values:readonly T[])=>values[Math.min(values.length-1,Math.floor(Math.max(0,random())*values.length))];
+  const forced=stage.forcedEvery>0&&(state.waveCount+1)%stage.forcedEvery===0;
+  for(let row=0;row<stage.rows;row++){
+    // Later chicanes move the clear path one lane at a time. Never require
+    // two swipes at once, or mix a mandatory jump and slide in the same row.
+    const neighbours=state.lastSafeLane===1?[0,2]:[1];
+    const safe=stage.level>=3?pick(neighbours):Math.min(2,Math.floor(Math.max(0,random())*3));
+    const z=125+distanceAt(state.elapsed+row*stage.gap)-distanceAt(state.elapsed);
+    const actionRow=forced&&row===Math.floor(stage.rows/2);
+    if(actionRow){
+      const kind=pick(kinds);
+      for(let lane=0;lane<3;lane++)wave.push({id:state.nextId++,lane,z,kind,checked:false});
+      // Tokens resume on the next clear row, rather than luring players into a wall.
+    }else{
+      const blocked=[0,1,2].filter(lane=>lane!==safe);
+      if(stage.density<2&&random()>stage.density-1)blocked.splice(Math.floor(random()*blocked.length),1);
+      for(const lane of blocked)wave.push({id:state.nextId++,lane,z,kind:pick(kinds),checked:false});
+      for(let i=0;i<6;i++)wave.push({id:state.nextId++,lane:safe,z:z+i*3.2,kind:'coin',checked:false});
     }
+    state.lastSafeLane=safe;
   }
-  for (let i = 0; i < 6; i++) wave.push({ id: state.nextId++, lane: safe, z: 125 + i * 4, kind: 'coin', checked: false });
+  state.waveCount++;
+
   return wave;
 }
 export function stepRun(state: RunState, dt: number, random = Math.random): { hit: boolean; collected: boolean; missedCoin:boolean } {
@@ -58,7 +88,7 @@ export function stepRun(state: RunState, dt: number, random = Math.random): { hi
   state.spawnIn -= dt;
   if (state.spawnIn <= 0) {
     state.entities.push(...makeWave(state, random));
-    state.spawnIn = Math.max(0.95, 1.7 - state.elapsed * 0.006);
+    state.spawnIn += waveInterval(state.elapsed);
   }
   let hit = false, collected = false, missedCoin=false;
   for (const entity of state.entities) {

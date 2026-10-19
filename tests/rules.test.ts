@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED, SLIDE_CLEARANCE } from '../src/rules.ts';
+import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED, SLIDE_CLEARANCE, DIFFICULTY_STAGES, difficultyAt, waveInterval } from '../src/rules.ts';
 
 test('speed increases, caps, and distance integrates both ramp and capped speed', () => {
   assert.equal(speedAt(0),18);
@@ -9,19 +9,35 @@ test('speed increases, caps, and distance integrates both ramp and capped speed'
   assert.equal(distanceAt(10),190);
   assert.ok(Math.abs(distanceAt(226)-distanceAt(225)-MAX_SPEED)<0.001);
 });
-test('every generated wave leaves a clear lane at every difficulty', () => {
-  let seed=42;
-  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  const state=freshRun();
-  for(let i=0;i<3000;i++){
-    state.elapsed=i/5;
-    const wave=makeWave(state,random);
-    const blocked=new Set(wave.filter(e=>e.kind!=='coin').map(e=>e.lane));
-    assert.ok(blocked.size<3);
-    const coins=wave.filter(e=>e.kind==='coin');assert.equal(coins.length,6);
-    assert.ok(coins.every((e,index)=>!blocked.has(e.lane)&&(index===0||e.z-coins[index-1].z===4)));
+test('every difficulty produces readable clear paths or one uniform jump/slide action',()=>{
+ let seed=42;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(const route of ['office','outdoor','suburban','racing'] as const)for(const stage of DIFFICULTY_STAGES){
+  const state=freshRun(route);state.elapsed=stage.at;
+  let reachable=new Set([0,1,2]);let lastForced=-Infinity;let offset=0;
+  for(let waveIndex=0;waveIndex<120;waveIndex++){
+   const wave=makeWave(state,random);
+   const obstacles=wave.filter(e=>e.kind!=='coin'),rowZ=[...new Set(obstacles.map(e=>e.z))].sort((a,b)=>a-b);
+   assert.equal(rowZ.length,stage.rows);
+   for(const z of rowZ){
+    const row=obstacles.filter(e=>e.z===z),blocked=new Set(row.map(e=>e.lane));
+    const candidates=[0,1,2].filter(lane=>[...reachable].some(previous=>Math.abs(lane-previous)<=(stage.level<3?2:1)));
+    if(blocked.size===3){
+     assert.equal(new Set(row.map(e=>e.kind)).size,1,'mandatory rows cannot mix jump and slide requirements');
+     assert.ok(avoids(row[0].kind,.45,0)||avoids(row[0].kind,0,.5));
+     const approximateTime=offset+(z-125)/speedAt(state.elapsed);
+     assert.ok(approximateTime-lastForced>1,'mandatory actions have time to recover');lastForced=approximateTime;
+     reachable=new Set(candidates);
+    }else{
+     reachable=new Set(candidates.filter(lane=>!blocked.has(lane)));assert.ok(reachable.size,'a path must remain reachable with one lane change');
+     const coins=wave.filter(e=>e.kind==='coin'&&e.z>=z&&e.z<z+20);
+     assert.equal(coins.length,6);assert.ok(coins.every(e=>!blocked.has(e.lane)));
+    }
+   }
+   offset+=waveInterval(state.elapsed);
   }
+ }
 });
+
 test('all three supplied hazards can be jumped but cannot be cleared by sliding',()=>{
   for(const kind of ['guardrail','mine','cone'] as const){
     assert.equal(avoids(kind,.45,0),true);
@@ -32,14 +48,14 @@ test('all three supplied hazards can be jumped but cannot be cleared by sliding'
   }
 });
 
-test('only the three new hazards spawn from the first wave onwards',()=>{
+test('only the selected map hazards spawn from the first wave onwards',()=>{
   const seen=new Set();
   for(const elapsed of [0,15,100])for(const choice of [.3,.5,.9]){
     let calls=0;const state=freshRun();state.elapsed=elapsed;
     const wave=makeWave(state,()=>calls++===0?0:choice);
     for(const entity of wave)if(entity.kind!=='coin')seen.add(entity.kind);
     assert.ok(wave.filter(e=>e.kind!=='coin').every(e=>['guardrail','mine','firewall'].includes(e.kind)));
-    assert.ok(wave.filter(e=>e.kind==='coin').every(e=>e.lane===0));
+    assert.ok(wave.filter(e=>e.kind==='coin').every(e=>e.lane>=0&&e.lane<=2));
   }
   assert.deepEqual([...seen].sort(),['firewall','guardrail','mine']);
 });
@@ -107,4 +123,25 @@ test('overhead obstacles require sliding and collide with standing or jumping ru
    assert.equal(stepRun(state,.05).hit,hit);assert.equal(state.lives,hit?2:3);
   }
  }
+});
+
+
+test('difficulty starts gently and continues advancing after the speed cap',()=>{
+ const snapshot=(seconds:number)=>{
+  const state=freshRun();state.elapsed=seconds;
+  let obstacles=0,actionRows=0;
+  for(let i=0;i<100;i++){
+   const wave=makeWave(state,()=>.6);const hazard=wave.filter(e=>e.kind!=='coin');obstacles+=hazard.length;
+   for(const z of new Set(hazard.map(e=>e.z)))if(hazard.filter(e=>e.z===z).length===3)actionRows++;
+  }
+  return {perSecond:obstacles/(100*waveInterval(seconds)),actionRows};
+ };
+ assert.equal(difficultyAt(0).level,1);assert.equal(difficultyAt(19.99).level,1);
+ assert.equal(difficultyAt(20).level,2);assert.equal(difficultyAt(600).level,8);
+ const snapshots=DIFFICULTY_STAGES.map(stage=>snapshot(stage.at));
+ assert.equal(snapshots[0].actionRows,0);
+ for(let i=1;i<snapshots.length;i++)assert.ok(snapshots[i].perSecond>snapshots[i-1].perSecond,'obstacle decisions increase every stage');
+ assert.ok(snapshots[7].actionRows>0);assert.equal(speedAt(450),MAX_SPEED);
+ const first=freshRun();assert.equal(makeWave(first,()=>.6).filter(e=>e.kind!=='coin').length,1);
+ const late=freshRun();late.elapsed=500;makeWave(late);const reset=freshRun();assert.equal(reset.waveCount,0);assert.equal(difficultyAt(reset.elapsed).level,1);
 });

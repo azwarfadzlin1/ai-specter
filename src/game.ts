@@ -1,4 +1,4 @@
-import { freshRun, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
+import { freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
 export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed') => void; pause: () => void }
@@ -68,7 +68,7 @@ export class RunnerGame {
     this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  start() { this.state = freshRun(this.route); this.active = true; this.paused = false; this.milestone = 0; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
+  start() { this.state = freshRun(this.route); this.active = true; this.paused = false; this.milestone = 1; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
   stop() { this.active = false; }
   input(action: 'left' | 'right' | 'jump' | 'slide') {
     if (!this.active || this.paused) return;
@@ -99,7 +99,7 @@ export class RunnerGame {
       if(events.missedCoin)this.hooks.event('coinMiss');
       if (events.hit) { this.shake = 0.4; this.hooks.event('hit'); }
       if (events.collected) this.hooks.event('coin');
-      const stage = Math.floor(this.state.elapsed / 20);
+      const stage = difficultyAt(this.state.elapsed).level;
       if (stage > this.milestone) { this.milestone = stage; this.hooks.event('speed'); }
       this.hooks.update(this.state);
       if (this.state.ended) { this.active = false; this.hooks.end({ ...this.state }); }

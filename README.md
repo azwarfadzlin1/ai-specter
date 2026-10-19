@@ -18,7 +18,7 @@ Map 2 uses the supplied Kenney City Kit Commercial 2.1 models directly: three sh
 
 Repeated furniture is batched and instanced along recycled eight-metre sections. The renderer caps device pixel ratio and reduces it on slower rendering. No per-frame model downloads or generated assets are needed. If WebGL cannot initialize, the previous 2D runner remains available as a fallback. A lost WebGL context pauses the run and displays a reload notice. Performance still needs testing on actual target phones.
 
-The player uses the supplied skinned Leonard character, prepared from the five Mixamo FBX source files as a single glTF rig with run, slide, jump, flip, and hit clips. Leonard faces down the trail through one container rotation. Animations freeze when paused and reset between runs. Original diffuse, hair, and normal textures are retained at 1024px. An optional selfie patch is visible only when a portrait has been selected; it is not a reconstructed 3D face. The guard has been replaced by the supplied Warrok crawl monster with its original skin. It appears after the first obstacle hit, advances further after the second, and catches the runner after the third, with an 800ms catch reveal before results. If a model cannot load, the fallback is a procedural creature rather than a human guard. See `public/models/README.md` for asset preparation and orientation details.
+The player uses the supplied skinned Leonard character, prepared from the five Mixamo FBX source files as a single glTF rig with run, slide, jump, flip, and hit clips. Leonard faces down the trail through one container rotation. Animations freeze when paused and reset between runs. Original diffuse, hair, and normal textures are retained at 1024px. The guard has been replaced by the supplied Warrok crawl monster with its original skin. It appears after the first obstacle hit, advances further after the second, and catches the runner after the third, with an 800ms catch reveal before results. If a model cannot load, the fallback is a procedural creature rather than a human guard. See `public/models/README.md` for asset preparation and orientation details.
 
 Reference photos and extracted video frames are kept in `references/`, not copied into the production build. Development serving denies access to this folder and the SQLite data folder.
 
@@ -150,3 +150,14 @@ A first selection still depends on network and device speed.
 
 Office Laser Firewall, City Overhead Barrier, Suburban Bullet Bill, and Racing
 Low Track Gate require sliding or a lane change. Other barriers remain jumpable.
+
+
+### Progressive challenge
+
+Every new run resets to Warmup. Difficulty grows at 20, 45, 90, 150, 225, 330,
+and 450 seconds: sparse single obstacles become two-lane blocks, then alternating
+chicanes and occasional full rows requiring a jump or slide. Later stages reduce
+row spacing to 0.47 seconds. Adjacent clear lanes, uniform full-row actions, and
+spacing between mandatory actions keep the patterns achievable. The HUD shows
+the level, and a toast announces each progression. Speed and scoring formulas
+are unchanged, so server run verification and existing scores still work.
