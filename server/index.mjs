@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { distanceAt, scoreFor, MAX_RUN_SECONDS } from './generated/rules.mjs';
 import { cleanPlayerName, playerNameKey } from './generated/player-name.mjs';
+import {CHARACTERS} from './generated/character-catalog.mjs';
 import { createScoreStore } from './score-store.mjs';
 
 export async function createApp(options = {}) {
@@ -75,6 +76,15 @@ export async function createApp(options = {}) {
       const name = cleanPlayerName(new URL(req.url, 'http://localhost').searchParams.get('name'));
       if (name.length < 2 || name.length > 18) bad('Use a nickname between 2 and 18 characters.');
       return json(res, 200, await store.best(playerNameKey(name)));
+    }
+    if(path==='/api/store' && ['GET','POST'].includes(req.method)){
+      limit(ip,'store',60,60000);
+      const input=req.method==='POST'?await body(req,4096):{name:new URL(req.url,'http://localhost').searchParams.get('name'),action:'profile'};
+      const name=cleanPlayerName(input.name),player=playerNameKey(name);
+      if(name.length<2||name.length>18)bad('Use a nickname between 2 and 18 characters.');
+      if(!['profile','buy','equip'].includes(input.action))bad('Invalid store action.');
+      if(input.action!=='profile'&&!CHARACTERS.some(c=>c.id===input.character))bad('Unknown character.');
+      return json(res,200,await store.shop(player,input.action,input.character));
     }
     if (path === '/api/runs/start' && req.method === 'POST') {
       limit(ip, 'start', 20, 60000);

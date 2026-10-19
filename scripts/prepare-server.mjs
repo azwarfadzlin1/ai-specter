@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // Use explicit ESM files for both local Node and deployed functions.
 const output = new URL('../server/generated/', import.meta.url);
 mkdirSync(output, { recursive: true });
-for (const name of ['rules', 'player-name']) {
+for (const name of ['rules', 'player-name', 'character-catalog']) {
   const source = new URL(`../src/${name}.ts`, import.meta.url);
   const result = ts.transpileModule(readFileSync(source, 'utf8'), {
     fileName: fileURLToPath(source),

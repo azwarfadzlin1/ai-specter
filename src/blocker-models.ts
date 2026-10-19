@@ -1,3 +1,4 @@
+import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS} from './rules.ts';
@@ -6,13 +7,16 @@ export const BLOCKER_ASSETS = {
   guardrail:'/models/blocker/guardrail-section-68c3c4.glb',
   mine:'/models/blocker/space-mine-3a1654.glb',
   cone:'/models/blocker/traffic-cone-247748.glb',
+  boo:'/models/blocker/boo.glb',bullet:'/models/blocker/bullet_bill_super_mario_bros.glb',cheep:'/models/blocker/cheep_cheep_super_mario_bros.glb',
+  redBarrier:'/models/racing_track/barrierRed.gltf',whiteBarrier:'/models/racing_track/barrierWhite.gltf',pylon:'/models/racing_track/pylon.gltf',
+  roadBump:'/models/racing_track/roadBump.gltf',wall:'/models/racing_track/barrierWall.gltf',ramp:'/models/racing_track/ramp.gltf',
   coin: '/models/blocker/fiuu_coin.glb'
 } as const;
 export type BlockerModel = keyof typeof BLOCKER_ASSETS;
 
 export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
   model.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), centre=bounds.getCenter(new THREE.Vector3());
+  const bounds=new THREE.Box3().setFromObject(model,true), size=bounds.getSize(new THREE.Vector3()), centre=bounds.getCenter(new THREE.Vector3());
   if(size.x<=0||size.y<=0)throw new Error('Empty obstacle model');
   const group=new THREE.Group();group.name=kind;group.userData.asset=BLOCKER_ASSETS[kind];
   if(kind==='coin') {
@@ -20,8 +24,7 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
     model.position.sub(centre);group.add(model);group.scale.setScalar(scale);
   } else {
     model.position.sub(new THREE.Vector3(centre.x,bounds.min.y,centre.z));group.add(model);
-    if(kind==='guardrail')group.scale.set(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,Math.min(1,.65/Math.max(size.z,.01)));
-    else group.scale.setScalar(Math.min(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,.95/Math.max(size.z,.01)));
+    group.scale.set(OBSTACLE_WIDTHS[kind]/size.x,OBSTACLE_HEIGHTS[kind]/size.y,Math.min(1,.95/Math.max(size.z,.01)));
   }
   group.updateMatrixWorld(true);
   // Collapse dozens of separate exported pieces into one draw per material.
@@ -47,7 +50,7 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
 export function modelThumbnail(model: THREE.Object3D, renderer: THREE.WebGLRenderer) {
   const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight('#d9f8ff','#282137',3));
   const key=new THREE.DirectionalLight('#ffffff',3);key.position.set(3,4,5);scene.add(key);
-  const copy=model.clone();scene.add(copy);copy.updateMatrixWorld(true);
+  const copy=cloneRig(model);scene.add(copy);copy.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(copy), centre=bounds.getCenter(new THREE.Vector3()), size=bounds.getSize(new THREE.Vector3());
   const camera=new THREE.PerspectiveCamera(35,1,.01,100), d=Math.max(size.x,size.y,size.z)*2.1;
   camera.position.copy(centre).add(new THREE.Vector3(d*.4,d*.2,d));camera.lookAt(centre);

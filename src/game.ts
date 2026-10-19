@@ -6,7 +6,7 @@ export class RunnerGame {
   canvas: HTMLCanvasElement;
   ctx!: CanvasRenderingContext2D;
   office: OfficeScene | null = null;
-  route: 'office' | 'outdoor' | 'suburban' = 'office';
+  route: import('./rules.ts').RunMap = 'office';
   state = freshRun();
   active = false;
   paused = false;
@@ -68,7 +68,7 @@ export class RunnerGame {
     this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  start() { this.state = freshRun(); this.active = true; this.paused = false; this.milestone = 0; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
+  start() { this.state = freshRun(this.route); this.active = true; this.paused = false; this.milestone = 0; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
   stop() { this.active = false; }
   input(action: 'left' | 'right' | 'jump' | 'slide') {
     if (!this.active || this.paused) return;

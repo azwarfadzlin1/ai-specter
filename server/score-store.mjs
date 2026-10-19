@@ -1,3 +1,4 @@
+import {CHARACTERS} from './generated/character-catalog.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -32,6 +33,11 @@ export function createScoreStore({ dataDir, url, secret, fetcher = fetch }) {
       save: (token, score, distance, coins, duration) => request('rpc/fraud_finish_run', {
         p_token: token, p_score: score, p_distance: distance, p_coins: coins, p_duration: duration
       }),
+      async shop(player,action='profile',character=null){
+        const result=await request('rpc/fraud_store',{p_player:player,p_action:action,p_character:character});
+        if(result.error)throw Object.assign(new Error(result.error),{status:400});
+        return result;
+      },
       close() {}
     };
   }
@@ -44,6 +50,8 @@ export function createScoreStore({ dataDir, url, secret, fetcher = fetch }) {
     CREATE INDEX IF NOT EXISTS runs_score ON runs(score DESC);
     CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, player TEXT NOT NULL, name TEXT NOT NULL, started INTEGER NOT NULL, consumed INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS avatar_quota (ip TEXT PRIMARY KEY, day TEXT NOT NULL, count INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS profiles (player TEXT PRIMARY KEY, equipped TEXT NOT NULL DEFAULT 'leonard');
+    CREATE TABLE IF NOT EXISTS purchases (player TEXT NOT NULL, character TEXT NOT NULL, price INTEGER NOT NULL, PRIMARY KEY(player,character));
     CREATE TABLE IF NOT EXISTS score_migrations (id TEXT PRIMARY KEY);`);
   // Keep existing runs, but group them by name rather than a browser UUID.
   if (!db.prepare('SELECT id FROM score_migrations WHERE id=?').get('name-identity-v1')) {
@@ -89,6 +97,27 @@ export function createScoreStore({ dataDir, url, secret, fetcher = fetch }) {
         db.exec('COMMIT');
         return saved;
       } catch (error) { db.exec('ROLLBACK'); throw error; }
+    },
+    shop(player,action='profile',character=null){
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        db.prepare('INSERT OR IGNORE INTO profiles(player) VALUES(?)').run(player);
+        const earned=db.prepare('SELECT COALESCE(SUM(coins),0) AS coins FROM runs WHERE player=?').get(player).coins;
+        let spent=db.prepare('SELECT COALESCE(SUM(price),0) AS coins FROM purchases WHERE player=?').get(player).coins;
+        const owned=['leonard',...db.prepare('SELECT character FROM purchases WHERE player=? ORDER BY rowid').all(player).map(p=>p.character)];
+        if(action!=='profile'){
+          const item=CHARACTERS.find(c=>c.id===character);
+          if(!item)throw Object.assign(new Error('Unknown character.'),{status:400});
+          if(!owned.includes(character)){
+            if(action!=='buy')throw Object.assign(new Error('Unlock this character first.'),{status:400});
+            if(earned-spent<item.price)throw Object.assign(new Error('Not enough coins yet. Keep running!'),{status:400});
+            db.prepare('INSERT INTO purchases VALUES(?,?,?)').run(player,character,item.price);spent+=item.price;owned.push(character);
+          }
+          db.prepare('UPDATE profiles SET equipped=? WHERE player=?').run(character,player);
+        }
+        const equipped=db.prepare('SELECT equipped FROM profiles WHERE player=?').get(player).equipped;
+        db.exec('COMMIT');return {balance:Math.max(0,earned-spent),earned,owned,equipped};
+      }catch(error){db.exec('ROLLBACK');throw error;}
     },
     close() { db.close(); }
   };

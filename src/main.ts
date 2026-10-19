@@ -1,3 +1,7 @@
+import './character-store.css';
+import {CharacterStore} from './character-store.ts';
+import type {CharacterId,StoreProfile} from './character-catalog.ts';
+import {MAP_HAZARDS,HAZARD_NAMES} from './rules.ts';
 import './style.css';
 import './neon.css';
 import './responsive.css';
@@ -40,7 +44,7 @@ document.body.dataset.screen = displayMode ? 'display' : screen;
 document.querySelector('#app')!.innerHTML = `
   <header class="topbar">
     <a class="brand" href="/" aria-label="Fiuu Fraud Run home"><span class="wordmark">fiuu<span>•</span></span><span class="brand-divider"></span><span class="brand-event">AI SPECTRE<span>FIUU DAY / 2026</span></span></a>
-    <div class="top-actions"><span class="event-pill"><i></i> THE CHASE IS ON</span><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top" aria-label="Play on your phone">${icon('qr')}<span>Play on your phone</span></button></div>
+    <div class="top-actions"><button class="button subtle small store-open" id="store-top">STORE</button><span class="event-pill"><i></i> THE CHASE IS ON</span><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top" aria-label="Play on your phone">${icon('qr')}<span>Play on your phone</span></button></div>
   </header>
   <main class="layout ${displayMode?'display-mode':''}">
     <section class="intro">
@@ -53,7 +57,7 @@ document.querySelector('#app')!.innerHTML = `
       </div><div class="keyboard-guide"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>↔ ARROWS</span></div><p>SWIPE TO PLAY ON MOBILE</p></div><p class="intro-description">Your office. A whole new chase.<br>Run through Fiuu HQ. Dodge the chaos.<br>Make your way to the top.</p>
       <div class="event-tag">22 OCT 2026 <span>/</span> FIUU DAY</div>
       <div class="mission-card"><div class="mission-icon">${icon('bolt')}</div><div><strong>It only gets faster.</strong><p>The longer you survive, the faster the city moves. How long can you last?</p></div></div>
-      <div class="how-to"><h2>YOUR SURVIVAL GUIDE</h2><div><span class="guide-key">↔</span><p><strong>Switch lanes</strong><span>Swipe left / right · A / D</span></p></div><div><span class="guide-key">↑</span><p><strong>Jump barriers</strong><span>Swipe up · W / Space</span></p></div><div><span class="guide-key">↓</span><p><strong>Slide to collect tokens</strong><span>Swipe down · S</span></p></div></div>
+      <div class="how-to"><h2>YOUR SURVIVAL GUIDE</h2><div><span class="guide-key">↔</span><p><strong>Switch lanes</strong><span>Swipe left / right · A / D</span></p></div><div><span class="guide-key">↑</span><p><strong>Jump barriers</strong><span>Swipe up · W / Space</span></p></div><div><span class="guide-key">↓</span><p><strong>Slide &amp; dive roll</strong><span>Swipe down · S · Use lanes to collect coins</span></p></div></div>
       <div class="best-card"><span>YOUR PERSONAL BEST</span><strong id="personal-best">${format(best)}<small>PTS</small></strong></div>
     </section>
     <section class="game-section" aria-label="Fraud Run game">
@@ -62,9 +66,9 @@ document.querySelector('#app')!.innerHTML = `
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><div class="speed-track"><i id="speed-fill"></i></div></div>
-        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump or dodge obstacles.<br>Three hits and the monster catches you.</p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><button type="button" class="avatar-link" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
+        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump or dodge obstacles.<br>Three hits and the monster catches you.</p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="avatar-link store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><button type="button" class="avatar-link" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
-        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
+        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="avatar-link store-open" id="store-result">SPEND YOUR COINS →</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
         <div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
@@ -118,7 +122,7 @@ function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   $('#arcade-home').setAttribute('aria-label',next==='setup'?'Back to map selection':'Back to arcade');
   if(next==='maps'){
     $('#welcome').hidden=true;$('#result').hidden=true;mapCarousel.show(game.route);
-    void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);
+    void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);void loadMapPreview('racing',game.office?.racingReady);
   }
   if(next==='setup') { $('#welcome').hidden=false;$('#result').hidden=true; }
   requestAnimationFrame(()=>{game.resize();if(next==='setup'&&window.innerWidth>700)$<HTMLInputElement>('#nickname').focus({preventScroll:true});});
@@ -130,12 +134,25 @@ function backToArcade(){if(joining||game.active||saving)return;if(finishing){toa
 function openMapSelection(){if(joining||game.active||saving)return;if(finishing){toast('Save your run before changing maps.');return;}setScreen('maps');}
 $('#setup-back').onclick=openMapSelection;$('#change-map').onclick=openMapSelection;
 $('#arcade-home').onclick=()=>screen==='setup'?openMapSelection():backToArcade();
+const hazardArtwork=new Map<string,string>();
+function updateHazardGuide(route:RunMap){
+  document.querySelectorAll<HTMLImageElement>('[data-model-art]').forEach(img=>{if(img.src)hazardArtwork.set(img.dataset.modelArt!,img.src);});
+  const hazards=MAP_HAZARDS[route];
+  $('.enemy-deck').innerHTML=hazards.map(kind=>`<div class="threat-card"><span>${HAZARD_NAMES[kind]}<small>JUMP OR DODGE</small></span><img data-model-art="${kind}" alt="${HAZARD_NAMES[kind]}"/></div>`).join('');
+  $('.obstacle-card').innerHTML='<h2>AVOID ON THIS MAP</h2>'+hazards.map(kind=>`<div><span class="enemy amber-enemy">↑</span><p><strong>${HAZARD_NAMES[kind]}</strong><span>Jump or change lanes</span></p></div>`).join('');
+  document.querySelectorAll<HTMLImageElement>('[data-model-art]').forEach(img=>{const art=hazardArtwork.get(img.dataset.modelArt!);if(art)img.src=art;});
+}
+document.addEventListener('blocker-art',event=>{
+  const {kind,url}=(event as CustomEvent<{kind:string;url:string}>).detail;hazardArtwork.set(kind,url);
+  document.querySelectorAll<HTMLImageElement>(`[data-model-art="${kind}"]`).forEach(img=>img.src=url);
+});
 function selectRoute(route:RunMap){
   game.route=route;if(game.office)game.office.view=route;
   const map=RUN_MAPS.find(map=>map.id===route)!;
   $('#route-label').textContent=map.label;$('#selected-map-name').textContent=map.name;
   const preview=mapPreviews.get(route),image=$<HTMLImageElement>('#selected-map-image');
   if(preview)image.src=preview;else image.removeAttribute('src');
+  updateHazardGuide(route);
   storage.set('fraudrun:map',route);
 }
 const mapPreviews=new Map<RunMap,string>();
@@ -157,7 +174,7 @@ async function loadMapPreview(route:RunMap,ready?:Promise<unknown>){
   }catch{mapCarousel.previewUnavailable(route);}
   finally{loadingPreviews.delete(route);}
 }
-void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);
+void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);void loadMapPreview('racing',game.office?.racingReady);
 function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#sound').setAttribute('aria-label',soundOn?'Mute sound':'Enable sound');$('#sound').setAttribute('aria-pressed',String(soundOn));$('#pause-sound').textContent=soundOn?'Mute sound':'Enable sound'; }
 updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);};
 $('#pause-sound').onclick=()=>$('#sound').click();
@@ -166,6 +183,19 @@ async function api(path:string,input?:unknown) {
   const response=await fetch(path,{method:input?'POST':'GET',headers:input?{'Content-Type':'application/json'}:undefined,body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(path==='/api/avatar'?190000:12000)});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not connect. Please try again.');return result;
 }
+async function applyCharacter(id:CharacterId){
+  if(!game.office)return true;
+  return game.office.setCharacter(id);
+}
+const characterStore=new CharacterStore(api,name=>{
+  nickname=cleanPlayerName(name);$<HTMLInputElement>('#nickname').value=nickname;storage.set('fraudrun:name',nickname);void loadPersonalBest();
+},applyCharacter);
+function openStore(){
+  if(game.active||joining||saving)return;
+  if(finishing){toast('Save this run before spending your coins.');return;}
+  characterStore.open(cleanPlayerName($<HTMLInputElement>('#nickname').value)||nickname);
+}
+$('#store-top').onclick=openStore;$('#store-setup').onclick=openStore;$('#store-result').onclick=openStore;
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 let bestLookup=0;
 async function loadPersonalBest() {
@@ -194,6 +224,9 @@ async function startRun() {
   try {
     if(game.office && !await game.office.blockersReady)throw new Error('The game models could not load. Check your connection and reload to try again.');
     if(game.route==='suburban'&&game.office&&!await game.office.suburbanReady)throw new Error('The suburban map could not load. Check your connection and try reloading.');
+    if(game.route==='racing'&&game.office&&!await game.office.racingReady)throw new Error('The racing map could not load. Please reload and try again.');
+    const collection:StoreProfile=await api(`/api/store?name=${encodeURIComponent(nickname)}`);
+    if(!await applyCharacter(collection.equipped))throw new Error('Your character could not load. Please check your connection and try again.');
     await audioReady;
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;

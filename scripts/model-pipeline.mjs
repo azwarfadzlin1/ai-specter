@@ -1,7 +1,7 @@
 // Offline only: one skinned character, all five clips, and optimized original textures.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { resolve, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
@@ -32,17 +32,24 @@ async function parse(file) {
   const bytes = await readFile(resolve(root, config.sourceDirectory, file));
   return new FBXLoader(manager).parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
 }
-const base = await parse(files[config.defaultClip]);
+const base = await parse(config.baseFile || files[config.defaultClip]);
 const clips = [];
 for (const [name, file] of Object.entries(files)) {
   const model = name === config.defaultClip ? base : await parse(file);
   const source = model.animations.find(clip => clip.tracks.length > 0 && clip.duration > 0);
   if (!source) throw new Error(`No animation in ${file}`);
-  for (const track of source.tracks) {
+  const prepared = source.clone();
+  if(config.baseFile) for(const track of prepared.tracks){
+    const node=THREE.PropertyBinding.parseTrackName(track.name).nodeName;
+    let target; base.traverse(n=>{if(n.isBone && n.name.replace(/^mixamorig[0-9]*:?/,'')===node.replace(/^mixamorig[0-9]*:?/,''))target=n;});
+    if(!target)throw new Error('Missing target bone '+node);
+    track.name=track.name.replace(node,target.name);
+  }
+  for (const track of prepared.tracks) {
     const node = THREE.PropertyBinding.parseTrackName(track.name).nodeName;
     if (!base.getObjectByName(node)) throw new Error(`${file}: missing target bone ${node}`);
   }
-  clips.push(prepareRunnerClip(source, name));
+  clips.push(prepareRunnerClip(prepared, name));
   console.log(`Prepared ${name}: ${source.duration.toFixed(2)}s, ${source.tracks.length} tracks`);
 }
 
@@ -79,8 +86,8 @@ base.traverse(node => { if (node.isMesh) node.material = Array.isArray(node.mate
 base.name = config.character.replaceAll(' ', '')+'Source';
 const gltf = await new GLTFExporter().parseAsync(base, { animations: clips, binary: false, onlyVisible: false });
 const binary = Buffer.from(gltf.buffers[0].uri.split(',')[1], 'base64');
-await writeFile(resolve(output, config.slug+'.bin'), binary);
-gltf.buffers[0].uri = config.slug+'.bin';
+await writeFile(resolve(output, basename(config.slug)+'.bin'), binary);
+gltf.buffers[0].uri = basename(config.slug)+'.bin';
 gltf.images = []; gltf.textures = []; gltf.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }];
 for (const mat of gltf.materials) {
   for (const [slot, filename] of Object.entries(materialMaps.get(mat.name) || {})) {
@@ -91,7 +98,7 @@ for (const mat of gltf.materials) {
   }
 }
 gltf.asset.extras = { character: config.character, modelForward: '+Z', gameplayForward: '-Z', orientationOwner: 'actor container', sourceFiles: files };
-await writeFile(resolve(output, config.slug+'.gltf'), JSON.stringify(gltf));
+await writeFile(resolve(output, basename(config.slug)+'.gltf'), JSON.stringify(gltf));
 console.log(`Saved ${output}: ${(binary.length / 1048576).toFixed(2)} MB geometry and all clips.`);
 
 }

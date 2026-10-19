@@ -86,3 +86,15 @@ test('coins require physical lane contact, remain visible when missed, and canno
   direct.entities=[{id:3,lane:1,z:6.1,kind:'coin',checked:false}];
   assert.equal(stepRun(direct,.05).collected,true);assert.equal(direct.coins,1);assert.equal(direct.entities.length,0);
 });
+
+
+test('each map spawns its own three hazards and keeps a clear coin lane',async()=>{
+  const {MAP_HAZARDS,makeWave,freshRun,avoids}=await import('../src/rules.ts');
+  const seen=new Set<string>();
+  for(const route of Object.keys(MAP_HAZARDS) as (keyof typeof MAP_HAZARDS)[]){
+    const kinds=new Set<string>();const state=freshRun(route);
+    for(let i=0;i<400;i++)for(const e of makeWave(state))if(e.kind!=='coin'){assert.ok(MAP_HAZARDS[route].some(k=>k===e.kind));kinds.add(e.kind);assert.equal(avoids(e.kind,.45,0),true);}
+    assert.equal(kinds.size,3);
+    for(const kind of kinds){assert.equal(seen.has(kind),false,'different maps have exclusive obstacles');seen.add(kind);}
+  }
+});

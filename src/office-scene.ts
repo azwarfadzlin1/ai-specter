@@ -1,7 +1,12 @@
+import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
+import {characterAsset} from './character-assets.ts';
+import type {CharacterId} from './character-catalog.ts';
+import {loadRacingEnvironment} from './racing-scene.ts';
+import {MAP_HAZARDS} from './rules.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LEONARD_URL, RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
+import { RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
 import { ACTIVE_CHASER } from './model-config.ts';
 import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
 import { loadSuburbanEnvironment } from './suburban-scene.ts';
@@ -64,7 +69,7 @@ export class OfficeScene {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(59, 1, 0.1, 170);
-  view: 'office' | 'outdoor' | 'suburban' = 'office';
+  view: RunMap = 'office';
   preview = false;
   attract = false;
   readonly blockersReady: Promise<boolean>;
@@ -74,6 +79,13 @@ export class OfficeScene {
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
+  readonly racingReady:Promise<boolean>;
+  private racing=new THREE.Group();
+  private racingChunks:THREE.InstancedMesh[]=[];
+  private racingEnvironment:CityEnvironment|null=null;
+  private runnerCache=new Map<CharacterId,RiggedRunner>();
+  private characterRequest=0;
+  characterReady:Promise<boolean>=Promise.resolve(false);
   private suburban = new THREE.Group();
   private suburbanChunks:THREE.InstancedMesh[]=[];
   private suburbanEnvironment:CityEnvironment|null=null;
@@ -132,10 +144,11 @@ export class OfficeScene {
     const fill = new THREE.DirectionalLight('#d2e8ff', 0.8);
     fill.position.set(4, 3, -15);
     this.scene.add(fill);
-    this.scene.add(this.office, this.outdoor, this.actors, this.suburban);
+    this.scene.add(this.office, this.outdoor, this.actors, this.suburban,this.racing);
     this.buildOffice();
     this.buildOutdoor();
     this.buildSuburban();
+    this.buildRacing();
     this.buildObstacles();
     this.initParticles();
 
@@ -154,10 +167,11 @@ export class OfficeScene {
     this.coins.frustumCulled = false;
     this.actors.add(this.coins);
 
-    this.tryLoadCustomModel();
+    this.characterReady=this.setCharacter('leonard');
     this.monsterReady=this.loadMonster();
     this.cityReady=this.loadCity();
     this.suburbanReady=this.loadSuburban();
+    this.racingReady=this.loadRacing();
     this.blockersReady=this.loadBlockers();
 
     canvas.dataset.renderMode = '3d';
@@ -183,7 +197,7 @@ export class OfficeScene {
       const gltf=await new GLTFLoader().loadAsync(BLOCKER_ASSETS[kind]);
       const model=prepareBlocker(gltf.scene,kind);
       if(thumbnails){
-        try { const image=document.querySelector<HTMLImageElement>(`[data-model-art="${kind}"]`);if(image)image.src=modelThumbnail(model,thumbnails); } catch { /* optional thumbnail */ }
+        try { const image=document.querySelector<HTMLImageElement>(`[data-model-art="${kind}"]`);const url=modelThumbnail(model,thumbnails);if(image)image.src=url;document.dispatchEvent(new CustomEvent('blocker-art',{detail:{kind,url}})); } catch { /* optional thumbnail */ }
       }
       model.traverse(child=>{if(child instanceof THREE.Mesh)for(const material of Array.isArray(child.material)?child.material:[child.material])this.applyCurvature(material);});
       if(kind==='coin') {
@@ -231,11 +245,14 @@ export class OfficeScene {
     };
   }
 
-  private async tryLoadCustomModel() {
+  async setCharacter(id:CharacterId):Promise<boolean> {
+    const request=++this.characterRequest;
+    if(this.runnerCache.has(id)){this.activateRunner(id,this.runnerCache.get(id)!);return true;}
     const canvas = this.renderer.domElement;
     canvas.dataset.runnerModel = 'loading';
     try {
-      const { scene: model, animations } = await new GLTFLoader().loadAsync(LEONARD_URL);
+      const asset=await characterAsset(id),model=cloneRig(asset.scene) as THREE.Group, animations=asset.animations;
+      if(request!==this.characterRequest)return false;
       const bounds = new THREE.Box3().setFromObject(model);
       const height = bounds.getSize(new THREE.Vector3()).y;
       if (!(height > 0)) throw new Error('Leonard has invalid bounds.');
@@ -246,7 +263,7 @@ export class OfficeScene {
 
       // Keep imported rig transforms intact. Only runner.group owns the 180-degree yaw.
       const group = new THREE.Group();
-      group.name = 'Leonard';
+      group.name = id;
       group.add(model);
       let texturedMeshes = 0;
       model.traverse(child => {
@@ -255,8 +272,10 @@ export class OfficeScene {
         mesh.frustumCulled = false;
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
           if ((material as THREE.MeshStandardMaterial).map) texturedMeshes++;
-          this.applyCurvature(material);
+          // Materials belong to this runner instance, not the cached store preview.
         }
+        mesh.material=Array.isArray(mesh.material)?mesh.material.map(m=>m.clone()):mesh.material.clone();
+        for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])this.applyCurvature(mat);
       });
       const mixer = new THREE.AnimationMixer(model);
       const actions: RiggedRunner['actions'] = {};
@@ -272,25 +291,19 @@ export class OfficeScene {
         actions[name] = action;
       }
       if (!actions.run) throw new Error('Leonard is missing the running animation.');
-      this.customRunner = { group, mixer, actions, currentAction: 'run' };
-      this.runner.group.add(group);
-      this.runner.body.visible = false;
-      let spine: THREE.Object3D | undefined;
-      model.traverse(node => { if (!spine && /Spine2$/.test(node.name)) spine = node; });
-      if (spine) {
-        this.runner.portrait.position.set(0, 15, -14);
-        this.runner.portrait.scale.set(38, 38, 1);
-        this.runner.portrait.rotation.set(0, Math.PI, 0);
-        spine.add(this.runner.portrait);
-      }
-      this.resetRunnerAnimation();
-      canvas.dataset.runnerModel = 'leonard';
-      canvas.dataset.runnerClips = Object.keys(actions).join(',');
-      canvas.dataset.runnerTextured = String(texturedMeshes > 0);
-    } catch (error) {
-      canvas.dataset.runnerModel = 'fallback';
-      console.error('Leonard could not be loaded; keeping the fallback runner.', error);
-    }
+      const runner={group,mixer,actions,currentAction:'run' as const};
+      this.runnerCache.set(id,runner);this.activateRunner(id,runner);
+      canvas.dataset.runnerClips=Object.keys(actions).join(',');canvas.dataset.runnerTextured=String(texturedMeshes>0);
+      return true;
+    } catch(error){canvas.dataset.runnerModel='failed';console.error('Character could not load.',error);return false;}
+  }
+  private activateRunner(id:CharacterId,runner:RiggedRunner){
+    this.runner.portrait.removeFromParent();
+    if(this.customRunner)this.runner.group.remove(this.customRunner.group);
+    this.customRunner=runner;this.runner.group.add(runner.group);this.runner.body.visible=false;
+    let spine:THREE.Object3D|undefined;runner.group.traverse(n=>{if(!spine&&/Spine2$/.test(n.name))spine=n;});
+    if(spine){this.runner.portrait.position.set(0,15,-14);this.runner.portrait.scale.set(38,38,1);this.runner.portrait.rotation.set(0,Math.PI,0);spine.add(this.runner.portrait);}
+    this.resetRunnerAnimation();this.renderer.domElement.dataset.runnerModel=id;
   }
 
   captureMapPreview(route:RunMap){
@@ -676,6 +689,24 @@ export class OfficeScene {
     }catch(error){canvas.dataset.suburbanModel='failed';console.error('Suburban assets could not load.',error);return false;}
   }
 
+  private async loadRacing(){
+    const canvas=this.renderer.domElement;canvas.dataset.racingModel='loading';
+    try{this.racingEnvironment=await loadRacingEnvironment(m=>this.applyCurvature(m));this.racing.add(this.racingEnvironment.group);canvas.dataset.racingModel='loaded';return true;}
+    catch(error){canvas.dataset.racingModel='failed';console.error('Racing map could not load.',error);return false;}
+  }
+  private buildRacing(){
+    const batch=new Batch();
+    batch.add(this.box,this.material('#559261'),[0,-.13,0],[48,.2,8]);
+    batch.add(this.box,this.material('#42484f'),[0,-.015,0],[8,.03,8]);
+    for(const side of [-1,1])for(let z=-3.5;z<4;z+=1){
+      batch.add(this.box,this.material(z%2===-.5?'#efebe5':'#f0524b'),[side*4,.015,z],[.35,.05,1]);
+    }
+    for(const x of [-.8,.8])for(const z of [-2,2])batch.add(this.box,this.material('#e8edf3'),[x,.015,z],[.045,.012,1.4]);
+    for(const {geometry,material}of batch.bake()){
+      const mesh=new THREE.InstancedMesh(geometry,material,SECTION_COUNT);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
+      this.racingChunks.push(mesh);this.racing.add(mesh);
+    }
+  }
   private buildSuburban(){
     const batch=new Batch();
     const add=(color:string,p:Vector,s:Vector)=>batch.add(this.box,this.material(color),p,s);
@@ -731,7 +762,7 @@ export class OfficeScene {
 
   private buildObstacles() {
     // New-model placeholders only; starting a run waits for the actual GLBs.
-    for(const kind of ['guardrail','mine','cone'] as const){
+    for(const kind of Object.keys(OBSTACLE_HEIGHTS) as (keyof typeof OBSTACLE_HEIGHTS)[]){
       const group=new THREE.Group();
       const geometry=kind==='cone'?new THREE.ConeGeometry(OBSTACLE_WIDTHS[kind]/2,OBSTACLE_HEIGHTS[kind],12):kind==='mine'?new THREE.IcosahedronGeometry(OBSTACLE_HEIGHTS[kind]/2,1):new THREE.BoxGeometry(OBSTACLE_WIDTHS[kind],OBSTACLE_HEIGHTS[kind],.2);
       const mesh=new THREE.Mesh(geometry,this.material(kind==='cone'?'#ef8d35':'#74818b'));
@@ -882,6 +913,7 @@ export class OfficeScene {
     this.office.visible = this.view === 'office';
     this.outdoor.visible = this.view === 'outdoor';
     this.suburban.visible = this.view === 'suburban';
+    this.racing.visible=this.view==='racing';
     this.actors.visible = !this.preview;
     const moving = (active && !paused) || this.attract,
       pace = speedAt(state.elapsed) / 18;
@@ -891,7 +923,8 @@ export class OfficeScene {
       const offset = distance % SECTION_LENGTH;
       if (this.outdoor.visible) this.city?.update(distance);
       if(this.suburban.visible)this.suburbanEnvironment?.update(distance);
-      for (const chunk of this.office.visible ? this.chunks : this.suburban.visible?this.suburbanChunks:this.outdoorChunks) {
+      if(this.racing.visible)this.racingEnvironment?.update(distance);
+      for (const chunk of this.office.visible ? this.chunks : this.suburban.visible?this.suburbanChunks:this.racing.visible?this.racingChunks:this.outdoorChunks) {
         for (let i = 0; i < SECTION_COUNT; i++) {
           this.transform.position.set(0, 0, 8 - i * SECTION_LENGTH + offset);
           this.transform.rotation.set(0, 0, 0);
@@ -918,9 +951,9 @@ export class OfficeScene {
         : active || state.ended
         ? state.entities
         : [
-            { id: -1, lane: 0, z: 30, kind: 'guardrail' as const, checked: false },
-            { id: -2, lane: 2, z: 54, kind: 'mine' as const, checked: false },
-            { id: -3, lane: 0, z: 72, kind: 'cone' as const, checked: false },
+            { id: -1, lane: 0, z: 30, kind: MAP_HAZARDS[this.view][0], checked: false },
+            { id: -2, lane: 2, z: 54, kind: MAP_HAZARDS[this.view][1], checked: false },
+            { id: -3, lane: 0, z: 72, kind: MAP_HAZARDS[this.view][2], checked: false },
             ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: 1, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
           ];
 
@@ -945,6 +978,7 @@ export class OfficeScene {
 
         visible.add(entity.id);
         let object = this.objects.get(entity.id);
+        if(object&&object.userData.kind!==entity.kind){this.actors.remove(object);this.objects.delete(entity.id);object=undefined;}
         if (!object) {
           const pool = this.pool.get(entity.kind) || [];
           object = pool.pop() || this.templates.get(entity.kind)!.clone();

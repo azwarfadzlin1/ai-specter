@@ -13,6 +13,8 @@
     "start": "npm run prepare:server && node --env-file-if-exists=.env server/index.mjs --production",
     "test": "npm run prepare:server && node --test tests/*.test.*",
     "prepare:leonard": "node scripts/prepare-leonard.mjs",
+    "prepare:paid": "node scripts/prepare-paid-characters.mjs",
+    "prepare:racing": "node scripts/prepare-racing-track.mjs",
     "prepare:monster": "node scripts/prepare-monster.mjs"
   },
   "dependencies": {

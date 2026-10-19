@@ -104,3 +104,35 @@ The files under `api/` expose the existing game API as Vercel Functions; Vercel 
 - `tests/` — gameplay invariants and HTTP/database integration tests.
 
 The frontend uses TypeScript, Vite, Three.js, and a Canvas 2D fallback. Google Fonts improves typography when online; system fonts are the fallback. The environment is created locally in code; Leonard uses the supplied model and skin textures. Production builds include the prepared model and exclude the large FBX source downloads.
+
+
+## Maps and coin store
+
+Each route has three exclusive, jumpable hazards:
+
+| Map | Obstacles |
+| --- | --- |
+| Fiuu HQ | Guardrail, Space Mine, Traffic Cone |
+| City District | Red Barrier, White Barrier, Racing Pylon |
+| Suburban Area | Cheep Cheep, Bullet Bill, Boo |
+| Racing Track | Speed Bump, Track Wall, Track Ramp |
+
+The Store button loads a collection by runner name. All saved runs contribute coins,
+including earlier runs. Spending coins does not reduce leaderboard scores. James costs
+250, Ninja 500, and SWAT 750 coins. Unlocking equips the character; owned characters
+can be equipped freely, including Leonard. Use the same normalized name on any device.
+Names are shared identities without login, as designed for this event.
+
+For an existing Supabase project run `supabase/character-store.sql` once. A fresh
+project can run `supabase/setup.sql`, which includes the store migration. Purchases
+lock the profile row, use server-side prices, and are idempotent per character.
+Only saved run coins are spendable, so retry an unsuccessful score save first.
+Local SQLite creates the store tables automatically.
+
+Prepared character models live under `public/models/paid_character/<name>/`.
+Original FBX files stay local and are not deployed. Regenerate with
+`npm run prepare:paid -- --python <Python with Pillow>`. Running clips come from
+the supplied skins; the remaining Leonard clips are matched to each Mixamo rig.
+`npm run prepare:racing` converts the selected racing-kit FBX files to glTF,
+repairing the ASCII indentation and array terminators before conversion.
+Power-up assets are reserved for the next update.

@@ -1,7 +1,8 @@
 export const RUN_MAPS=[
   {id:'office',name:'Fiuu HQ',tag:'THE OFFICE RUN',description:'Your familiar office. A whole new chase.',label:'FIUU HQ / OFFICE RUN',color:'#c4ff49'},
   {id:'outdoor',name:'City District',tag:'THE CITY RUN',description:'Blue streets. Big buildings. Keep moving.',label:'FIUU CITY / COMMERCIAL DISTRICT',color:'#62d9ff'},
-  {id:'suburban',name:'Suburban Area',tag:'THE NEIGHBOURHOOD RUN',description:'Houses, gardens, and an open road ahead.',label:'SUBURBAN AREA / NEIGHBOURHOOD RUN',color:'#c49aff'}
+  {id:'suburban',name:'Suburban Area',tag:'THE NEIGHBOURHOOD RUN',description:'Houses, gardens, and an open road ahead.',label:'SUBURBAN AREA / NEIGHBOURHOOD RUN',color:'#c49aff'},
+  {id:'racing',name:'Racing Track',tag:'THE CIRCUIT RUN',description:'Grandstands, pit garages, and a race to the finish.',label:'RACING TRACK / THE CIRCUIT RUN',color:'#ffad64'}
 ] as const;
 export type RunMap=typeof RUN_MAPS[number]['id'];
 
@@ -24,13 +25,13 @@ export class MapCarousel {
         <button type="button" class="map-arrow map-prev" aria-label="Previous map">←</button>
         <div class="map-carousel-viewport" tabindex="0" aria-label="Map previews. Use left and right arrow keys.">
           ${RUN_MAPS.map((map,i)=>`<button type="button" class="map-card" data-map="${map.id}" style="--map-accent:${map.color}" aria-label="Select ${map.name}" aria-pressed="${i===0}">
-            <div class="map-card-visual"><img alt="3D preview of ${map.name}"/><span class="map-preview-placeholder">LOADING 3D PREVIEW…</span><span class="map-number">0${i+1} / 03</span><span class="map-selected-badge">SELECTED ✓</span></div>
+            <div class="map-card-visual"><img alt="3D preview of ${map.name}"/><span class="map-preview-placeholder">LOADING 3D PREVIEW…</span><span class="map-number">0${i+1} / 0${RUN_MAPS.length}</span><span class="map-selected-badge">SELECTED ✓</span></div>
             <div class="map-card-copy"><small>${map.tag}</small><h3>${map.name}</h3><p>${map.description}</p></div>
           </button>`).join('')}
         </div>
         <button type="button" class="map-arrow map-next" aria-label="Next map">→</button>
       </div>
-      <footer class="map-picker-footer"><div class="map-dots" aria-label="Select a map">${RUN_MAPS.map(map=>`<button type="button" data-map-dot="${map.id}" aria-label="Choose ${map.name}"></button>`).join('')}</div><p class="map-selection-status" role="status" aria-live="polite"></p><button type="button" class="button primary map-continue">CONTINUE WITH FIUU HQ →</button><small>THREE WORLDS · NO DOWNLOAD NEEDED</small></footer>`;
+      <footer class="map-picker-footer"><div class="map-dots" aria-label="Select a map">${RUN_MAPS.map(map=>`<button type="button" data-map-dot="${map.id}" aria-label="Choose ${map.name}"></button>`).join('')}</div><p class="map-selection-status" role="status" aria-live="polite"></p><button type="button" class="button primary map-continue">CONTINUE WITH FIUU HQ →</button><small>FOUR WORLDS · NO DOWNLOAD NEEDED</small></footer>`;
     this.viewport=root.querySelector('.map-carousel-viewport')!;
     this.cards=[...root.querySelectorAll<HTMLButtonElement>('.map-card')];
     this.cards.forEach((card,i)=>card.onclick=()=>this.select(i));
@@ -68,7 +69,7 @@ export class MapCarousel {
       card.tabIndex=i===this.index?0:-1;
     });
     this.root.querySelectorAll('[data-map-dot]').forEach((dot,i)=>{dot.setAttribute('aria-pressed',String(i===this.index));});
-    this.root.querySelector('.map-selection-status')!.textContent=`${this.index+1} / 3 · ${map.name}`;
+    this.root.querySelector('.map-selection-status')!.textContent=`${this.index+1} / ${RUN_MAPS.length} · ${map.name}`;
     this.root.querySelector('.map-continue')!.textContent=`CONTINUE WITH ${map.name.toUpperCase()} →`;
     this.onSelect(map.id);
     if(scroll)this.align(!this.reducedMotion);

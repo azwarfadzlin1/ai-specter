@@ -12,7 +12,7 @@ test('packaged API starts without TypeScript sources or frontend dependencies', 
   try {
     mkdirSync(join(dir,'server','generated'),{recursive:true});
     writeFileSync(join(dir,'package.json'),'{"type":"module"}');
-    for(const name of ['index.mjs','score-store.mjs','vercel-handler.mjs','generated/rules.mjs','generated/player-name.mjs']) {
+    for(const name of ['index.mjs','score-store.mjs','vercel-handler.mjs','generated/rules.mjs','generated/player-name.mjs','generated/character-catalog.mjs']) {
       copyFileSync(new URL('../server/'+name,import.meta.url),join(dir,'server',name));
     }
     // No src/rules.ts or node_modules in this simulated deployment.

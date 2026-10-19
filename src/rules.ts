@@ -2,12 +2,15 @@ export const BASE_SPEED = 18;
 export const ACCELERATION = 0.2;
 export const MAX_SPEED = 63;
 export const MAX_RUN_SECONDS = 600;
-export const OBSTACLE_HEIGHTS={guardrail:1.05,mine:.95,cone:1.05} as const;
-export const OBSTACLE_WIDTHS={guardrail:1.45,mine:.95,cone:.75} as const;
+export const OBSTACLE_HEIGHTS={guardrail:1.05,mine:.95,cone:1.05,redBarrier:1,whiteBarrier:1,pylon:1.05,boo:1.05,bullet:1,cheep:1,roadBump:.85,wall:1.05,ramp:1.05} as const;
+export const MAP_HAZARDS={office:['guardrail','mine','cone'],outdoor:['redBarrier','whiteBarrier','pylon'],suburban:['cheep','bullet','boo'],racing:['roadBump','wall','ramp']} as const;
+export type RunMap=keyof typeof MAP_HAZARDS;
+export const HAZARD_NAMES={guardrail:'Guardrail',mine:'Space Mine',cone:'Traffic Cone',redBarrier:'Red Barrier',whiteBarrier:'White Barrier',pylon:'Racing Pylon',boo:'Boo',bullet:'Bullet Bill',cheep:'Cheep Cheep',roadBump:'Speed Bump',wall:'Track Wall',ramp:'Track Ramp'} as const;
+export const OBSTACLE_WIDTHS={guardrail:1.45,mine:.95,cone:.75,redBarrier:1.4,whiteBarrier:1.4,pylon:.8,boo:1.1,bullet:1.3,cheep:1.1,roadBump:1.4,wall:1.45,ramp:1.4} as const;
 export type ObstacleKind = keyof typeof OBSTACLE_HEIGHTS | 'coin';
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
-  elapsed: number; distance: number; coins: number; lives: number; lane: number;
+  route:RunMap; elapsed: number; distance: number; coins: number; lives: number; lane: number;
   visualLane: number; jump: number; slide: number; invincible: number;
   entities: Entity[]; spawnIn: number; nextId: number; ended: boolean;
 }
@@ -18,8 +21,8 @@ export function distanceAt(seconds: number) {
   return BASE_SPEED * r + 0.5 * ACCELERATION * r * r + Math.max(0, t - ramp) * MAX_SPEED;
 }
 export function scoreFor(distance: number, coins: number) { return Math.floor(distance * 2) + coins * 50; }
-export function freshRun(): RunState {
-  return { elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
+export function freshRun(route:RunMap='office'): RunState {
+  return { route, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
     jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
@@ -28,7 +31,7 @@ export function avoids(kind: ObstacleKind, jump: number, _slide: number) {
 }
 export function makeWave(state: RunState, random = Math.random): Entity[] {
   const safe = Math.floor(random() * 3);
-  const kinds: ObstacleKind[] = ['guardrail','mine','cone'];
+  const kinds = MAP_HAZARDS[state.route];
   const wave: Entity[] = [];
   for (let lane = 0; lane < 3; lane++) {
     if (lane !== safe && random() > 0.28) {
