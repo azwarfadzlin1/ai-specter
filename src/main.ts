@@ -115,6 +115,7 @@ game.color='#c4ff59';game.setPortrait(null);
 function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   screen=next;document.body.dataset.screen=displayMode?'display':next;
+  if(next!=='playing')gameAudio.menu(next==='landing');
   $('.side-panel').setAttribute('aria-label','Top 10 runners');
   window.scrollTo({top:0,left:0,behavior:'instant'});
   if(next!=='playing'&&!game.active){
@@ -188,8 +189,8 @@ function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#
 updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);};
 $('#pause-sound').onclick=()=>$('#sound').click();
 document.addEventListener('visibilitychange',()=>gameAudio.setVisible(!document.hidden));
-// Browsers allow music after the first tap/key. Keep one quiet theme across menus and runs.
-gameAudio.menu();gameAudio.setVisible(!document.hidden);
+// Browsers allow music after the first tap/key. Home theme stays on the landing screen; runs use the original soundtrack.
+gameAudio.menu(!displayMode);gameAudio.setVisible(!document.hidden);
 const unlockTheme=()=>{if(soundOn)void gameAudio.unlock();};
 document.addEventListener('pointerdown',unlockTheme,{once:true});document.addEventListener('keydown',unlockTheme,{once:true});
 async function api(path:string,input?:unknown) {

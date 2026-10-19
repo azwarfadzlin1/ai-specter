@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {GameAudio,SOUND_ASSETS,THEME_VOLUME} from '../src/game-audio.ts';
+import {GameAudio,SOUND_ASSETS,THEME_VOLUME,RUN_VOLUME} from '../src/game-audio.ts';
 
 function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
   const sources:any[]=[],oscillators:any[]=[];
@@ -51,14 +51,14 @@ test('late downloads cannot start music after the run ends, and audio failures d
   assert.equal(sources.length,0);
   const failed=fixture(true,async()=>{throw new Error('offline');});
   await failed.audio.unlock();failed.audio.start();
-  assert.equal(failed.sources.length,0);assert.equal(failed.errors.length,4);
+  assert.equal(failed.sources.length,0);assert.equal(failed.errors.length,Object.keys(SOUND_ASSETS).length);
 });
 
 test('the supplied sound files are packaged at their runtime URLs',()=>{
   for(const [name,url] of Object.entries(SOUND_ASSETS)){
     const bytes=readFileSync(new URL('../public'+url,import.meta.url));
     assert.ok(bytes.length>1000);
-    if(name==='music'||name==='end')assert.equal(bytes.subarray(0,4).toString('hex'),'1a45dfa3','music must be WebM audio');
+    if(name==='music'||name==='home'||name==='end')assert.equal(bytes.subarray(0,4).toString('hex'),'1a45dfa3','music must be WebM audio');
     else assert.ok(bytes.subarray(0,3).toString()==='ID3'||bytes[0]===255,'effect must be MP3');
   }
 });
@@ -83,14 +83,12 @@ test('consecutive pickups keep their pitch streak beyond six coins; misses and g
   context.currentTime+=.2;audio.coin();audio.crash();audio.coin();assert.equal(sources.at(-1).playbackRate.value,1);
 });
 
-test('ending a run plays the end file once and a new run stops the previous end sound',async()=>{
-  const {audio,sources}=fixture();await audio.unlock();audio.start();audio.finish();
-  assert.equal(sources[0].stopped,false,'theme continues on the results screen');assert.equal(sources[1].loop,false);
-  audio.finish();assert.equal(sources.length,2);
-  audio.start();assert.equal(sources[1].stopped,true);assert.equal(sources[0].loop,true);assert.equal(sources.length,2,'retry keeps the same theme source');
-  audio.pause();audio.finish();assert.equal(sources.at(-2).loop,false);assert.equal(sources.at(-1).loop,true,'menu theme resumes after ending a paused run');
+test('ending a run stops its soundtrack, plays the end file once and retries start a fresh run loop',async()=>{
+ const {audio,sources}=fixture();await audio.unlock();audio.start();audio.finish();
+ assert.equal(sources[0].stopped,true);assert.equal(sources[1].loop,false);
+ audio.finish();assert.equal(sources.length,2);audio.start();assert.equal(sources[1].stopped,true);assert.equal(sources[2].loop,true);
+ audio.pause();audio.finish();assert.equal(sources.at(-1).loop,false);
 });
-
 
 test('power-up cues respect mute, pause and run lifetime, and cancel all scheduled voices',async()=>{
  const {audio,oscillators}=fixture();await audio.unlock();audio.power('heart');assert.equal(oscillators.length,0);
@@ -102,14 +100,25 @@ test('power-up cues respect mute, pause and run lifetime, and cancel all schedul
 });
 
 
-test('quiet theme continues across menus, runs and results without duplicate loops; hidden tabs are silent',async()=>{
+test('home music is quiet and switches to the original run soundtrack without overlap',async()=>{
  const {audio,context,sources}=fixture();audio.menu();await audio.unlock();
- assert.equal(sources.length,1);assert.equal(sources[0].loop,true);assert.ok(THEME_VOLUME<=.15);
- audio.menu();audio.start();audio.start();assert.equal(sources.length,1);
- audio.finish();assert.equal(sources[0].stopped,false);assert.equal(sources.length,2);
- audio.menu();assert.equal(sources.length,2);context.currentTime=10;audio.setVisible(false);assert.ok(sources.every(s=>s.stopped));
- audio.setVisible(true);assert.equal(sources.at(-1).loop,true);assert.deepEqual(sources.at(-1).starts,[[0,10]]);
- audio.setEnabled(false);assert.ok(sources.every(s=>s.stopped));const count=sources.length;
- audio.menu();assert.equal(sources.length,count);audio.setEnabled(true);assert.equal(sources.length,count+1);
- audio.start();audio.pause();audio.setVisible(false);audio.setVisible(true);assert.equal(sources.at(-1).stopped,true,'a paused run requires explicit resume');
+ assert.equal(SOUND_ASSETS.music,'/models/sound/videoplayback.weba');assert.match(SOUND_ASSETS.home,/theme_background_sound/);
+ assert.equal(sources.length,1);const homeBuffer=sources[0].buffer;assert.equal(sources[0].loop,true);assert.ok(THEME_VOLUME<=.15);assert.equal(RUN_VOLUME,.32);
+ audio.menu();assert.equal(sources.length,1);context.currentTime=10;audio.menu(false);assert.equal(sources[0].stopped,true,'maps/setup stop the home track');
+ audio.setEnabled(false);audio.setEnabled(true);assert.equal(sources.length,1,'sound toggle cannot play home music away from home');
+ audio.start();assert.equal(sources.length,2);const runBuffer=sources[1].buffer;assert.notEqual(runBuffer,homeBuffer);assert.deepEqual(sources[1].starts,[[0,0]]);
+ audio.start();assert.equal(sources.length,2);context.currentTime=22;audio.pause();assert.equal(sources[1].stopped,true);
+ audio.setVisible(false);audio.setVisible(true);assert.equal(sources.length,2,'a paused run waits for resume');
+ audio.resume();assert.equal(sources[2].buffer,runBuffer);assert.deepEqual(sources[2].starts,[[0,12]]);
+ audio.finish();assert.equal(sources[2].stopped,true);assert.equal(sources.at(-1).loop,false,'only the end cue plays on results');
+ audio.menu();assert.equal(sources.at(-1).buffer,homeBuffer);assert.equal(sources.at(-1).loop,true);assert.deepEqual(sources.at(-1).starts,[[0,0]]);
+ context.currentTime=25;audio.setVisible(false);assert.ok(sources.every(s=>s.stopped));audio.setVisible(true);assert.equal(sources.at(-1).buffer,homeBuffer);assert.deepEqual(sources.at(-1).starts,[[0,3]]);
+ audio.setEnabled(false);assert.ok(sources.every(s=>s.stopped));const count=sources.length;audio.menu();assert.equal(sources.length,count);audio.setEnabled(true);assert.equal(sources.length,count+1);
+});
+
+test('late music downloads respect the current screen rather than starting both tracks',async()=>{
+ let release!:()=>void;const pending=new Promise<void>(r=>release=r);
+ const {audio,sources}=fixture(true,async()=>{await pending;return new ArrayBuffer(1);});
+ audio.menu();const loading=audio.unlock();audio.menu(false);audio.start();release();await loading;
+ assert.equal(sources.filter(s=>s.loop).length,1);audio.finish();audio.menu(false);assert.equal(sources.filter(s=>s.loop&&!s.stopped).length,0);
 });
