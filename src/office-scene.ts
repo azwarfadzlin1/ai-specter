@@ -13,7 +13,7 @@ import { loadSuburbanEnvironment } from './suburban-scene.ts';
 import { createHeartModel } from './heart-model.ts';
 import { BLOCKER_ASSETS, prepareBlocker, modelThumbnail, type BlockerModel } from './blocker-models.ts';
 import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
-import { OBSTACLE_HEIGHTS, OBSTACLE_WIDTHS, freshRun, jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
+import { OBSTACLE_HEIGHTS, OBSTACLE_WIDTHS, SLIDE_CLEARANCE, freshRun, jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
 import type {RunMap} from './map-carousel.ts';
 
 const SECTION_LENGTH = 8;
@@ -292,6 +292,11 @@ export class OfficeScene {
       }
       if (!actions.run) throw new Error('Leonard is missing the running animation.');
       const runner={group,mixer,actions,currentAction:'run' as const};
+      // Compile the selected skin without blocking a draw on the visible game.
+      const preparation=new THREE.Scene();preparation.add(group);
+      await this.renderer.compileAsync(preparation,this.camera,this.scene);
+      preparation.remove(group);
+      if(request!==this.characterRequest)return false;
       this.runnerCache.set(id,runner);this.activateRunner(id,runner);
       canvas.dataset.runnerClips=Object.keys(actions).join(',');canvas.dataset.runnerTextured=String(texturedMeshes>0);
       return true;
@@ -766,7 +771,7 @@ export class OfficeScene {
       const group=new THREE.Group();
       const geometry=kind==='cone'?new THREE.ConeGeometry(OBSTACLE_WIDTHS[kind]/2,OBSTACLE_HEIGHTS[kind],12):kind==='mine'?new THREE.IcosahedronGeometry(OBSTACLE_HEIGHTS[kind]/2,1):new THREE.BoxGeometry(OBSTACLE_WIDTHS[kind],OBSTACLE_HEIGHTS[kind],.2);
       const mesh=new THREE.Mesh(geometry,this.material(kind==='cone'?'#ef8d35':'#74818b'));
-      mesh.position.y=OBSTACLE_HEIGHTS[kind]/2;group.add(mesh);this.templates.set(kind,group);
+      mesh.position.y=OBSTACLE_HEIGHTS[kind]/2+(SLIDE_CLEARANCE[kind]||0);group.add(mesh);this.templates.set(kind,group);
     }
   }
 

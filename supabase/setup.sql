@@ -27,7 +27,7 @@ language sql stable set search_path = '' as $$
       select * from (
         select distinct on (player) player, name, score, distance, coins, created
         from public.fraud_runs order by player, score desc, created, id
-      ) best order by score desc, created, name limit 20
+      ) best order by score desc, created, name limit 30
     ) b), '[]'::jsonb)
   );
 $$;

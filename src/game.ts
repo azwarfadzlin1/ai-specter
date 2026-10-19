@@ -1,4 +1,4 @@
-import { freshRun, jumpHeight, stepRun, type RunState } from './rules.ts';
+import { freshRun, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
 export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed') => void; pause: () => void }
@@ -163,7 +163,7 @@ export class RunnerGame {
       this.round(p.x-2*p.s,p.y-93*p.s,4*p.s,67*p.s,2*p.s,i%2 ? '#c4ff59' : '#ad82ff');
     }
     const entities = this.active || this.state.ended ? this.state.entities : [
-      { lane: 0,z: 38,kind:'mine' }, {lane:2,z:72,kind:'cone'}, {lane:1,z:55,kind:'coin'},
+      { lane: 0,z: 38,kind:MAP_HAZARDS[this.route][0] }, {lane:2,z:72,kind:MAP_HAZARDS[this.route][2]}, {lane:1,z:55,kind:'coin'},
       {lane:1,z:68,kind:'coin'}, {lane:1,z:81,kind:'coin'}, {lane:0,z:112,kind:'guardrail'}
     ];
     for (const e of [...entities].sort((a,b)=>b.z-a.z)) this.drawEntity(e.lane,e.z,e.kind);
@@ -205,6 +205,11 @@ export class RunnerGame {
       for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(Math.cos(a)*16,-20+Math.sin(a)*16);c.lineTo(Math.cos(a)*25,-20+Math.sin(a)*25);c.stroke();}
       c.fillStyle='#586773';c.beginPath();c.arc(0,-20,18,0,Math.PI*2);c.fill();
       c.fillStyle='#ff7147';c.beginPath();c.arc(0,-20,5,0,Math.PI*2);c.fill();
+     } else {
+      const overhead=kind in SLIDE_CLEARANCE;
+      this.round(-30,overhead?-82:-36,60,overhead?28:36,4,overhead?'#b87cff':'#ed8d51');
+      c.fillStyle='#f6ffd8';c.font='bold 11px system-ui';c.textAlign='center';c.fillText(overhead?'SLIDE ↓':'JUMP ↑',0,overhead?-63:-14);
+      if(overhead){c.fillStyle='#58677b';c.fillRect(-34,-82,4,84);c.fillRect(30,-82,4,84);}
     }
     c.restore();
   }

@@ -54,3 +54,15 @@ test('Supabase adapter uses server credentials, stable RPCs and fails without a 
   await assert.rejects(()=>offline.board(),error=>error.status===503&&!error.message.includes('provider details'));
   assert.throws(()=>createScoreStore({url:'https://project.supabase.co'}),/both/);
 });
+
+
+test('leaderboard returns up to 30 distinct players and only their highest score',()=>{
+ const dataDir=mkdtempSync(join(tmpdir(),'fraud-top30-')),store=createScoreStore({dataDir});
+ try{
+  for(let i=0;i<35;i++)for(let run=0;run<2;run++){
+   const token=`rank-${i}-${run}`;store.start(token,`player ${i}`,`Player ${i}`);store.save(token,i*100+run*10,10,0,1);
+  }
+  const board=store.board();assert.equal(board.entries.length,30);assert.equal(board.players,35);
+  assert.equal(new Set(board.entries.map(e=>e.name)).size,30);assert.equal(board.entries[0].score,3410);assert.equal(board.entries[29].score,510);
+ }finally{store.close();rmSync(dataDir,{recursive:true,force:true});}
+});

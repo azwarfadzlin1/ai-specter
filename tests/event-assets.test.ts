@@ -1,3 +1,4 @@
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -7,12 +8,13 @@ import {CHARACTERS} from '../src/character-catalog.ts';
 import {RACING_MODELS,racingPlacements} from '../src/racing-scene.ts';
 if(!globalThis.ProgressEvent)globalThis.ProgressEvent=class extends Event{constructor(type:string,init={}){super(type);Object.assign(this,init);}} as typeof ProgressEvent;
 async function asset(url:string){
-  const file=new URL('../public'+url,import.meta.url),g=JSON.parse(readFileSync(file,'utf8'));
+  const file=new URL('../public'+url,import.meta.url),bytes=readFileSync(file),isGLB=url.endsWith('.glb'),length=isGLB?bytes.readUInt32LE(12):0,g=JSON.parse(isGLB?bytes.subarray(20,20+length).toString():bytes.toString());
   for(const image of g.images||[])if(image.uri&&!image.uri.startsWith('data:'))assert.ok(existsSync(new URL(image.uri,file)));
   for(const m of g.materials||[]){delete m.pbrMetallicRoughness?.baseColorTexture;delete m.normalTexture;}
   delete g.images;delete g.textures;delete g.samplers;
-  g.buffers[0].uri='data:application/octet-stream;base64,'+readFileSync(new URL(g.buffers[0].uri,file)).toString('base64');
-  return new GLTFLoader().parseAsync(JSON.stringify(g),'');
+  const binary=isGLB?bytes.subarray(28+length):readFileSync(new URL(g.buffers[0].uri,file));
+  g.buffers[0].uri='data:application/octet-stream;base64,'+binary.toString('base64');
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(JSON.stringify(g),'');
 }
 test('all store runners include bound run, jump, slide, flip and hit clips with the same forward direction',async()=>{
   for(const character of CHARACTERS){

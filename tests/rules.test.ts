@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED } from '../src/rules.ts';
+import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED, SLIDE_CLEARANCE } from '../src/rules.ts';
 
 test('speed increases, caps, and distance integrates both ramp and capped speed', () => {
   assert.equal(speedAt(0),18);
@@ -38,10 +38,10 @@ test('only the three new hazards spawn from the first wave onwards',()=>{
     let calls=0;const state=freshRun();state.elapsed=elapsed;
     const wave=makeWave(state,()=>calls++===0?0:choice);
     for(const entity of wave)if(entity.kind!=='coin')seen.add(entity.kind);
-    assert.ok(wave.filter(e=>e.kind!=='coin').every(e=>['guardrail','mine','cone'].includes(e.kind)));
+    assert.ok(wave.filter(e=>e.kind!=='coin').every(e=>['guardrail','mine','firewall'].includes(e.kind)));
     assert.ok(wave.filter(e=>e.kind==='coin').every(e=>e.lane===0));
   }
-  assert.deepEqual([...seen].sort(),['cone','guardrail','mine']);
+  assert.deepEqual([...seen].sort(),['firewall','guardrail','mine']);
 });
 
 test('collision crossing cannot be skipped; invulnerability avoids double punishment', () => {
@@ -93,8 +93,18 @@ test('each map spawns its own three hazards and keeps a clear coin lane',async()
   const seen=new Set<string>();
   for(const route of Object.keys(MAP_HAZARDS) as (keyof typeof MAP_HAZARDS)[]){
     const kinds=new Set<string>();const state=freshRun(route);
-    for(let i=0;i<400;i++)for(const e of makeWave(state))if(e.kind!=='coin'){assert.ok(MAP_HAZARDS[route].some(k=>k===e.kind));kinds.add(e.kind);assert.equal(avoids(e.kind,.45,0),true);}
+    for(let i=0;i<400;i++)for(const e of makeWave(state))if(e.kind!=='coin'){assert.ok(MAP_HAZARDS[route].some(k=>k===e.kind));kinds.add(e.kind);assert.equal(avoids(e.kind,.45,0),!(e.kind in SLIDE_CLEARANCE));}
     assert.equal(kinds.size,3);
     for(const kind of kinds){assert.equal(seen.has(kind),false,'different maps have exclusive obstacles');seen.add(kind);}
   }
+});
+
+test('overhead obstacles require sliding and collide with standing or jumping runners',()=>{
+ for(const kind of Object.keys(SLIDE_CLEARANCE) as (keyof typeof SLIDE_CLEARANCE)[]){
+  for(const [jump,slide,hit]of [[0,0,true],[.5,0,true],[0,.5,false]]){
+   const state=freshRun();state.spawnIn=999;state.jump=Number(jump);state.slide=Number(slide);
+   state.entities=[{id:1,lane:1,z:6.1,kind,checked:false}];
+   assert.equal(stepRun(state,.05).hit,hit);assert.equal(state.lives,hit?2:3);
+  }
+ }
 });

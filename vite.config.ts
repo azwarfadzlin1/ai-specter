@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const publicRoot = fileURLToPath(new URL('./public', import.meta.url));
 export default defineConfig({
-  build: { copyPublicDir: false },
+  build: { copyPublicDir: false, rollupOptions:{input:{game:resolve('index.html'),leaderboard:resolve('leaderboard.html')}} },
   plugins: [{
     name: 'runtime-assets-only',
     generateBundle() {

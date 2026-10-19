@@ -2,11 +2,13 @@ export const BASE_SPEED = 18;
 export const ACCELERATION = 0.2;
 export const MAX_SPEED = 63;
 export const MAX_RUN_SECONDS = 600;
-export const OBSTACLE_HEIGHTS={guardrail:1.05,mine:.95,cone:1.05,redBarrier:1,whiteBarrier:1,pylon:1.05,boo:1.05,bullet:1,cheep:1,roadBump:.85,wall:1.05,ramp:1.05} as const;
-export const MAP_HAZARDS={office:['guardrail','mine','cone'],outdoor:['redBarrier','whiteBarrier','pylon'],suburban:['cheep','bullet','boo'],racing:['roadBump','wall','ramp']} as const;
+export const OBSTACLE_HEIGHTS={guardrail:1.05,mine:.95,cone:1.05,firewall:1.25,redBarrier:1,whiteBarrier:1,pylon:1.05,boo:1.05,bullet:1,cheep:1,roadBump:.85,wall:1.05,ramp:1.05} as const;
+export const MAP_HAZARDS={office:['guardrail','mine','firewall'],outdoor:['redBarrier','whiteBarrier','pylon'],suburban:['cheep','bullet','boo'],racing:['roadBump','wall','ramp']} as const;
 export type RunMap=keyof typeof MAP_HAZARDS;
-export const HAZARD_NAMES={guardrail:'Guardrail',mine:'Space Mine',cone:'Traffic Cone',redBarrier:'Red Barrier',whiteBarrier:'White Barrier',pylon:'Racing Pylon',boo:'Boo',bullet:'Bullet Bill',cheep:'Cheep Cheep',roadBump:'Speed Bump',wall:'Track Wall',ramp:'Track Ramp'} as const;
-export const OBSTACLE_WIDTHS={guardrail:1.45,mine:.95,cone:.75,redBarrier:1.4,whiteBarrier:1.4,pylon:.8,boo:1.1,bullet:1.3,cheep:1.1,roadBump:1.4,wall:1.45,ramp:1.4} as const;
+export const HAZARD_NAMES={guardrail:'Guardrail',mine:'Space Mine',cone:'Traffic Cone',firewall:'Laser Firewall',redBarrier:'Red Barrier',whiteBarrier:'Overhead Barrier',pylon:'Racing Pylon',boo:'Boo',bullet:'Bullet Bill',cheep:'Cheep Cheep',roadBump:'Speed Bump',wall:'Track Wall',ramp:'Low Track Gate'} as const;
+export const OBSTACLE_WIDTHS={guardrail:1.45,mine:.95,cone:.75,firewall:1.45,redBarrier:1.4,whiteBarrier:1.4,pylon:.8,boo:1.1,bullet:1.3,cheep:1.1,roadBump:1.4,wall:1.45,ramp:1.4} as const;
+export const SLIDE_CLEARANCE:Partial<Record<keyof typeof OBSTACLE_HEIGHTS,number>>={firewall:.9,whiteBarrier:.95,bullet:1,ramp:.95};
+export function hazardInstruction(kind:keyof typeof OBSTACLE_HEIGHTS){return kind in SLIDE_CLEARANCE?'SLIDE OR DODGE':'JUMP OR DODGE';}
 export type ObstacleKind = keyof typeof OBSTACLE_HEIGHTS | 'coin';
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
@@ -26,7 +28,8 @@ export function freshRun(route:RunMap='office'): RunState {
     jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
-export function avoids(kind: ObstacleKind, jump: number, _slide: number) {
+export function avoids(kind: ObstacleKind, jump: number, slide: number) {
+  if(kind!=='coin'&&kind in SLIDE_CLEARANCE)return slide>0&&jump<=0;
   return kind === 'coin' || jumpHeight(jump)*1.55 > OBSTACLE_HEIGHTS[kind]+.08;
 }
 export function makeWave(state: RunState, random = Math.random): Entity[] {

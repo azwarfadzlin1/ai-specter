@@ -1,12 +1,13 @@
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import {OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS} from './rules.ts';
+import {OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS,SLIDE_CLEARANCE} from './rules.ts';
 
 export const BLOCKER_ASSETS = {
   guardrail:'/models/blocker/guardrail-section-68c3c4.glb',
   mine:'/models/blocker/space-mine-3a1654.glb',
   cone:'/models/blocker/traffic-cone-247748.glb',
+  firewall:'/models/blocker/firewall.glb',
   boo:'/models/blocker/boo.glb',bullet:'/models/blocker/bullet_bill_super_mario_bros.glb',cheep:'/models/blocker/cheep_cheep_super_mario_bros.glb',
   redBarrier:'/models/racing_track/barrierRed.gltf',whiteBarrier:'/models/racing_track/barrierWhite.gltf',pylon:'/models/racing_track/pylon.gltf',
   roadBump:'/models/racing_track/roadBump.gltf',wall:'/models/racing_track/barrierWall.gltf',ramp:'/models/racing_track/ramp.gltf',
@@ -42,7 +43,7 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
   for(const [material,geometries] of batches){
     const geometry=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());
     if(!geometry)throw new Error('Could not prepare obstacle geometry');
-    baked.add(new THREE.Mesh(geometry,material));
+    const mesh=new THREE.Mesh(geometry,material);mesh.position.y=kind==='coin'?0:(SLIDE_CLEARANCE[kind]||0);baked.add(mesh);
   }
   return baked;
 }

@@ -136,3 +136,21 @@ the supplied skins; the remaining Leonard clips are matched to each Mixamo rig.
 `npm run prepare:racing` converts the selected racing-kit FBX files to glTF,
 repairing the ASCII indentation and array terminators before conversion.
 Power-up assets are reserved for the next update.
+
+
+### Top 30 and faster character switching
+
+Open `/leaderboard.html` for the live top 30, with one best run per normalized
+name. The game home shows the champion and links to the full standings.
+Existing Supabase projects run `supabase/leaderboard-top-30.sql` once.
+
+Store previews are static ~8–10 KB WebP renders, generated offline with
+`npm run prepare:previews`. They do not download 3D models. Runtime characters
+use `*-mobile.glb`, preserving all five clips with Meshopt geometry compression
+and 512px WebP textures. Regenerate with `npm run optimize:characters` after
+preparing the original models. Models cache for the session, preload when an
+unlock/equip button is hovered or focused, and compile before becoming visible.
+A first selection still depends on network and device speed.
+
+Office Laser Firewall, City Overhead Barrier, Suburban Bullet Bill, and Racing
+Low Track Gate require sliding or a lane change. Other barriers remain jumpable.

@@ -71,7 +71,7 @@ export function createScoreStore({ dataDir, url, secret, fetcher = fetch }) {
     board() {
       return { entries: db.prepare(`SELECT name, score, distance, coins, created FROM (
         SELECT *, ROW_NUMBER() OVER (PARTITION BY player ORDER BY score DESC, created ASC, id ASC) AS best FROM runs
-      ) WHERE best=1 ORDER BY score DESC, created ASC, name ASC LIMIT 20`).all(),
+      ) WHERE best=1 ORDER BY score DESC, created ASC, name ASC LIMIT 30`).all(),
       players: db.prepare('SELECT COUNT(DISTINCT player) AS count FROM runs').get().count };
     },
     best(player) {

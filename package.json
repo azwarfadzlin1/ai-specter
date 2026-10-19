@@ -13,6 +13,8 @@
     "start": "npm run prepare:server && node --env-file-if-exists=.env server/index.mjs --production",
     "test": "npm run prepare:server && node --test tests/*.test.*",
     "prepare:leonard": "node scripts/prepare-leonard.mjs",
+    "optimize:characters": "node scripts/optimize-characters.mjs",
+    "prepare:previews": "node scripts/prepare-character-previews.mjs",
     "prepare:paid": "node scripts/prepare-paid-characters.mjs",
     "prepare:racing": "node scripts/prepare-racing-track.mjs",
     "prepare:monster": "node scripts/prepare-monster.mjs"
@@ -22,8 +24,13 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@types/qrcode": "^1.5.5",
     "@types/three": "^0.186.0",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.5",
     "typescript": "^5.9.3",
     "vite": "^7.1.9"
   }

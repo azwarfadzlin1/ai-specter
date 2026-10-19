@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {BLOCKER_ASSETS,prepareBlocker,type BlockerModel} from '../src/blocker-models.ts';
-import {OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS,avoids} from '../src/rules.ts';
+import {OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS,avoids,SLIDE_CLEARANCE} from '../src/rules.ts';
 
 test('uploaded blocker models preserve geometry and fit one lane; coin is centred for instancing',async()=>{
   if(!globalThis.ProgressEvent)globalThis.ProgressEvent=class extends Event{constructor(type:string,init={}){super(type);Object.assign(this,init);}} as typeof ProgressEvent;
@@ -27,9 +27,10 @@ test('uploaded blocker models preserve geometry and fit one lane; coin is centre
     assert.ok(size.x<=1.451);assert.equal(model.userData.asset,BLOCKER_ASSETS[kind]);
     if(kind==='coin')assert.ok(box.getCenter(new THREE.Vector3()).length()<.001);
     else {
-      assert.ok(Math.abs(box.min.y)<.001,kind+' minY '+box.min.y);assert.ok(size.y<=OBSTACLE_HEIGHTS[kind]+.001);
+      assert.ok(Math.abs(box.min.y-(SLIDE_CLEARANCE[kind]||0))<.001,kind+' minY '+box.min.y);assert.ok(size.y<=OBSTACLE_HEIGHTS[kind]+.001);
       assert.ok(size.y>.8);assert.ok(size.x<=OBSTACLE_WIDTHS[kind]+.001);assert.ok(size.z<=.951);
-      assert.equal(avoids(kind,.45,0),true,'actual model must fit under the jump arc');
+      assert.equal(avoids(kind,.45,0),!(kind in SLIDE_CLEARANCE));
+      if(kind in SLIDE_CLEARANCE)assert.equal(avoids(kind,0,.5),true,'the model must leave space to slide');
       model.traverse(child=>{if(child instanceof THREE.Mesh&&(child.material as THREE.MeshStandardMaterial).vertexColors)assert.ok(child.geometry.getAttribute('color'),'preserve supplied vertex colours');});
     }
   }
