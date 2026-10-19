@@ -4,7 +4,7 @@ import { existsSync, statSync, createReadStream } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
-import { distanceAt, scoreFor, MAX_RUN_SECONDS } from './generated/rules.mjs';
+import { distanceAt, scoreFor, maxCoinsForDistance, MAX_RUN_SECONDS } from './generated/rules.mjs';
 import { cleanPlayerName, playerNameKey } from './generated/player-name.mjs';
 import {CHARACTERS} from './generated/character-catalog.mjs';
 import { createScoreStore } from './score-store.mjs';
@@ -110,7 +110,7 @@ export async function createApp(options = {}) {
       const wallTime = (Date.now() - session.started) / 1000;
       if (wallTime > 86400 || duration < 0 || duration > MAX_RUN_SECONDS + 0.1 || duration > wallTime + 1.5 ||
         distance < 0 || Math.abs(distance - distanceAt(duration)) > 3 ||
-        !Number.isInteger(coins) || coins < 0 || coins > Math.floor(distance / 3) + 3) bad('Run could not be verified.');
+        !Number.isInteger(coins) || coins < 0 || coins > maxCoinsForDistance(distance)) bad('Run could not be verified.');
       const saved = await store.save(input.token, scoreFor(distance, coins), Math.floor(distance), coins, duration);
       return json(res, 201, { score: saved.score, ...await store.best(session.player), ...await store.board() });
     }

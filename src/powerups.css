@@ -1,0 +1,9 @@
+.ability-button,.powerup-hud{display:none}
+body[data-screen=playing] .ability-button:not([hidden]){display:flex;position:absolute;right:18px;bottom:80px;z-index:12;min-width:146px;min-height:64px;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:2px solid #c4ff59;border-radius:16px;background:#162131ed;color:#c4ff59;box-shadow:0 0 18px #c4ff5930;cursor:pointer;padding:10px 16px;touch-action:manipulation}
+.ability-button strong{font-size:16px}.ability-button span{font-size:10px;letter-spacing:.05em}.ability-button:disabled{border-color:#8391aa;color:#c1cbdc;background:#192230e8;box-shadow:none;cursor:default}
+body[data-screen=playing] .powerup-hud:not(:empty):not([hidden]){display:block;position:absolute;bottom:28px;left:16px;right:16px;z-index:10;text-align:center;font-size:12px;font-weight:800;color:#c4ff59;text-shadow:0 2px 3px #000;background:#122030df;border-radius:10px;padding:8px;pointer-events:none}
+.setup-ability{color:#c4ff59!important;font-size:12px!important;line-height:1.6!important;padding:10px;border:1px solid #c4ff5955;border-radius:8px;margin:14px 0!important}
+.store-character .store-ability{min-height:64px;font-size:12px;line-height:1.5;color:#c4ff59;margin:8px 0}
+@media(max-width:700px){body[data-screen=playing] .ability-button:not([hidden]){right:12px;bottom:80px;min-width:130px;min-height:58px;padding:8px 12px}.ability-button strong{font-size:14px}body[data-screen=playing] .powerup-hud:not(:empty):not([hidden]){font-size:10px;bottom:16px}}
+
+.powerup-guide{font-size:11px!important;line-height:1.6!important;color:#b6c8de!important;margin:10px 0!important}

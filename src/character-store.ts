@@ -1,3 +1,4 @@
+import {ABILITIES} from './rules.ts';
 import {CHARACTERS,type CharacterId,type StoreProfile} from './character-catalog.ts';
 import {characterAsset} from './character-assets.ts';
 export class CharacterStore {
@@ -10,10 +11,10 @@ export class CharacterStore {
     this.dialog=document.createElement('dialog');this.dialog.id='store-dialog';
     this.dialog.innerHTML=`<button type="button" class="dialog-close icon-button" aria-label="Close character store">×</button>
       <div class="eyebrow">RUN. COLLECT. UNLOCK.</div><h2>THE RUNNER STORE</h2>
-      <p>Spend the coins from your saved runs. New look. Same skills.</p>
+      <p>Spend the coins from your saved runs. Each runner has a special ability. Pick your play style.</p>
       <form class="store-name-form"><label for="store-name">YOUR RUNNER NAME</label><input id="store-name" minlength="2" maxlength="18" required autocomplete="nickname" placeholder="Enter your runner name"/><button class="button subtle small" type="submit">LOAD RUNNER →</button></form>
       <div class="store-wallet"><span>YOUR COINS <strong data-balance>—</strong></span><span data-store-runner>Enter your name to load your collection.</span></div>
-      <div class="store-grid">${CHARACTERS.map(c=>`<article class="store-character" data-character="${c.id}"><div class="store-model"><img src="/models/previews/${c.id}.webp" alt="${c.name} 3D character" width="192" height="192" loading="lazy"/></div><small>${c.tag}</small><h3>${c.name}</h3><p>${c.price?c.price.toLocaleString()+' COINS':'FREE · YOUR FIRST RUNNER'}</p><button type="button" class="button subtle small" data-buy="${c.id}" disabled>LOAD YOUR RUNNER</button></article>`).join('')}</div>
+      <div class="store-grid">${CHARACTERS.map(c=>`<article class="store-character" data-character="${c.id}"><div class="store-model"><img src="/models/previews/${c.id}.webp" alt="${c.name} 3D character" width="192" height="192" loading="lazy"/></div><small>${c.tag}</small><h3>${c.name}</h3><p class="store-ability">${ABILITIES[c.id].name} · ${ABILITIES[c.id].description}</p><p>${c.price?c.price.toLocaleString()+' COINS':'FREE · YOUR FIRST RUNNER'}</p><button type="button" class="button subtle small" data-buy="${c.id}" disabled>LOAD YOUR RUNNER</button></article>`).join('')}</div>
       <p class="store-status" role="status" aria-live="polite"></p><p class="dialog-note">Use the same name on your phone or laptop to keep your coins and characters. Coins are added after a run saves successfully.</p>`;
     document.body.append(this.dialog);this.name=this.dialog.querySelector('input')!;
     this.dialog.querySelector<HTMLButtonElement>('.dialog-close')!.onclick=()=>this.dialog.close();

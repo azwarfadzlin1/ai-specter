@@ -1,3 +1,4 @@
+import {PowerupScene} from './powerup-scene.ts';
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import {characterAsset} from './character-assets.ts';
 import type {CharacterId} from './character-catalog.ts';
@@ -79,6 +80,7 @@ export class OfficeScene {
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
+  private powerups=new PowerupScene();
   readonly racingReady:Promise<boolean>;
   private racing=new THREE.Group();
   private racingChunks:THREE.InstancedMesh[]=[];
@@ -166,6 +168,7 @@ export class OfficeScene {
     this.coins.count = 0;
     this.coins.frustumCulled = false;
     this.actors.add(this.coins);
+    this.scene.add(this.powerups.group);
 
     this.characterReady=this.setCharacter('leonard');
     this.monsterReady=this.loadMonster();
@@ -970,7 +973,8 @@ export class OfficeScene {
         if (entity.kind === 'coin') {
           if (coinCount >= 256) continue;
           const coinZ = -(entity.z - 6) * WORLD_SCALE;
-          const coinX = (entity.lane - 1) * LANE_WIDTH;
+          const pull=state.magnet>0&&!entity.checked&&Math.abs(entity.lane-state.visualLane)<=1.15?Math.max(0,1-Math.max(0,entity.z-22)/12):0;
+          const coinX = ((entity.lane+(state.visualLane-entity.lane)*pull)-1)*LANE_WIDTH;
           const posY = 0.75 + Math.sin(clock * 5 + entity.id) * 0.04;
 
           this.transform.position.set(coinX, posY, coinZ);
@@ -1041,6 +1045,8 @@ export class OfficeScene {
       this.runner.body.rotation.z = -laneDelta * 0.38;
       this.runner.group.rotation.y = RUNNER_FORWARD_YAW + laneDelta * 0.28;
       this.runner.group.visible = !this.preview && !(state.invincible > 0 && Math.floor(clock * 12) % 2 === 0);
+
+      this.powerups.render(state,clock,active&&!this.preview,this.runner.group);
 
       // Particles: Jump landing puff
       if (this.prevJump > 0.05 && jumpVal <= 0.05) {

@@ -1,0 +1,11 @@
+import {NodeIO} from '@gltf-transform/core';
+import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+import {dedup,prune,textureCompress} from '@gltf-transform/functions';
+import sharp from 'sharp';
+import {statSync} from 'node:fs';
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const input='public/models/powerup/mystery_block.glb',output='public/models/powerup/mystery-block-mobile.glb';
+const doc=await io.read(input);
+await doc.transform(dedup(),prune(),textureCompress({encoder:sharp,targetFormat:'webp',resize:[256,256],quality:85}));
+await io.write(output,doc);
+console.log(Math.round(statSync(input).size/1024)+' KB -> '+Math.round(statSync(output).size/1024)+' KB');

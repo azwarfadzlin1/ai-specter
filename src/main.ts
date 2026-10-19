@@ -1,3 +1,4 @@
+import './powerups.css';
 import './character-store.css';
 import {CharacterStore} from './character-store.ts';
 import type {CharacterId,StoreProfile} from './character-catalog.ts';
@@ -13,7 +14,7 @@ import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
 import { GameAudio } from './game-audio.ts';
 import { CATCH_REVEAL_MS } from './chase.ts';
-import { freshRun, difficultyAt, scoreFor, speedAt, type RunState } from './rules.ts';
+import { ABILITIES, POWERUPS, freshRun, difficultyAt, scoreFor, speedAt, type RunState } from './rules.ts';
 import { cleanPlayerName, playerNameKey } from './player-name.ts';
 
 const icons: Record<string,string> = {
@@ -53,7 +54,7 @@ document.querySelector('#app')!.innerHTML = `
       <nav class="arcade-nav" aria-label="Arcade menu"><button type="button" id="store-side" class="arcade-menu-card"><span class="menu-symbol">${icon('user')}</span><span><strong>COIN STORE</strong><small>UNLOCK & EQUIP RUNNERS</small></span><b>↗</b></button><a href="/leaderboard.html" class="arcade-menu-card"><span class="menu-symbol">${icon('trophy')}</span><span><strong>LEADERBOARD</strong><small>SEE THE TOP 30 RUNNERS</small></span><b>↗</b></a></nav><div class="keyboard-guide"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>↔ ARROWS</span></div><p>SWIPE TO PLAY ON MOBILE</p></div><p class="intro-description">Your office. A whole new chase.<br>Run through Fiuu HQ. Dodge the chaos.<br>Make your way to the top.</p>
       <div class="event-tag">22 OCT 2026 <span>/</span> FIUU DAY</div>
       <div class="mission-card"><div class="mission-icon">${icon('bolt')}</div><div><strong>It only gets faster.</strong><p>The longer you survive, the faster the city moves. How long can you last?</p></div></div>
-      <div class="how-to"><h2>YOUR SURVIVAL GUIDE</h2><div><span class="guide-key">↔</span><p><strong>Switch lanes</strong><span>Swipe left / right · A / D</span></p></div><div><span class="guide-key">↑</span><p><strong>Jump barriers</strong><span>Swipe up · W / Space</span></p></div><div><span class="guide-key">↓</span><p><strong>Slide &amp; dive roll</strong><span>Swipe down · S · Use lanes to collect coins</span></p></div></div>
+      <div class="how-to"><h2>YOUR SURVIVAL GUIDE</h2><div><span class="guide-key">↔</span><p><strong>Switch lanes</strong><span>Swipe left / right · A / D</span></p></div><div><span class="guide-key">↑</span><p><strong>Jump barriers</strong><span>Swipe up · W / ↑</span></p></div><div><span class="guide-key">↓</span><p><strong>Slide &amp; dive roll</strong><span>Swipe down · S · Use lanes to collect coins</span></p></div></div>
       <div class="best-card"><span>YOUR PERSONAL BEST</span><strong id="personal-best">${format(best)}<small>PTS</small></strong></div>
     </section>
     <section class="game-section" aria-label="Fraud Run game">
@@ -62,10 +63,10 @@ document.querySelector('#app')!.innerHTML = `
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><small class="difficulty-label" id="difficulty">LV 1 · WARMUP</small><div class="speed-track"><i id="speed-fill"></i></div></div>
-        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
+        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-ability" id="setup-ability">Leonard · Second Wind: restore one heart, once per run. Space / ability button.</p><p class="powerup-guide">COLLECT: Mushroom ♥ heals · Star shields · Blue ? attracts coins · Gold ? doubles coins. Timed items refresh when collected again.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">SPEND YOUR COINS →</button><button class="button subtle setup-action" id="change-runner">Change runner</button></div></div>
-        <div class="game-toast" id="game-toast" aria-live="polite"></div>
+        <div class="powerup-hud" id="powerup-hud" aria-label="Active power-ups"></div><button type="button" id="ability" class="ability-button" aria-label="Use character ability"><strong id="ability-name">Second Wind</strong><span id="ability-status">SPACE · READY</span></button><div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
       <div class="game-bottomline"><span>${icon('shield')} STAY SHARP. STAY AHEAD.</span><span id="distance">0 m</span></div>
@@ -93,14 +94,23 @@ function tone(frequency:number,duration=.06) {
 const game = new RunnerGame($('#game'), {
   update(state) {
     $('#score').textContent=format(scoreFor(state.distance,state.coins));$('#coins').textContent=format(state.coins);
+    const ability=ABILITIES[state.character],button=$<HTMLButtonElement>('#ability');button.hidden=!game.active||game.paused||state.ended;$('#powerup-hud').hidden=button.hidden;
+    $('#ability-name').textContent=ability.name;
+    button.disabled=game.paused||state.ended||state.character==='swat'||state.cooldown>0||(state.character==='leonard'&&(state.abilityUsed||state.lives>=3));
+    $('#ability-status').textContent=state.character==='swat'?(state.armour?'ARMOUR READY':`RECHARGE ${Math.ceil(state.cooldown)}s`):state.cooldown>0?`${Math.ceil(state.cooldown)}s COOLDOWN`:state.character==='leonard'?(state.abilityUsed?'USED THIS RUN':state.lives>=3?'HEALTH FULL':'SPACE · HEAL'):'SPACE · READY';
+    const effects: string[]=[];
+    for(const kind of ['shield','magnet','double'] as const)if(state[kind]>0)effects.push(`${POWERUPS[kind].name} ${Math.ceil(state[kind])}s`);
+    if(state.ghost>0)effects.push(`GHOST ${Math.ceil(state.ghost)}s`);
+    $('#powerup-hud').textContent=effects.join(' · ');
     const multiplier=speedAt(state.elapsed)/18;
     $('#difficulty').textContent=`LV ${difficultyAt(state.elapsed).level} · ${difficultyAt(state.elapsed).name}`;$('#speed').textContent=`${multiplier.toFixed(1)}×`;$('#speed-fill').style.width=`${(multiplier-1)/2.5*100}%`;
     $('#distance').textContent=`${format(state.distance)} m`;
     [...$('#lives').children].forEach((life,i)=>life.classList.toggle('lost',i>=state.lives));$('#lives').setAttribute('aria-label',`${state.lives} lives remaining`);
   },
-  event(kind) { if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`LEVEL ${difficultyAt(game.state.elapsed).level} · ${difficultyAt(game.state.elapsed).name}!`);} },
+  event(kind) { if(['heart','shield','magnet','double','blocked','destroyed','thrown','expired','ability'].includes(kind)){gameAudio.power(kind);if(kind in POWERUPS)toast(`${POWERUPS[kind as keyof typeof POWERUPS].name} COLLECTED`);if(kind==='blocked')toast('PROTECTION ABSORBED THE HIT');if(kind==='ability')toast(`${ABILITIES[game.state.character].name.toUpperCase()} ACTIVATED`);}  if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`LEVEL ${difficultyAt(game.state.elapsed).level} · ${difficultyAt(game.state.elapsed).name}!`);} },
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
+$('#ability').onclick=()=>game.useAbility();
 game.color='#c4ff59';game.setPortrait(null);
 function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -182,8 +192,9 @@ async function api(path:string,input?:unknown) {
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not connect. Please try again.');return result;
 }
 async function applyCharacter(id:CharacterId){
-  if(!game.office)return true;
-  return game.office.setCharacter(id);
+  const ready=game.office?await game.office.setCharacter(id):true;
+  if(ready){game.character=id;const ability=ABILITIES[id];$('#setup-ability').textContent=`${id.toUpperCase()} · ${ability.name}: ${ability.description}. ${id==='swat'?'Passive protection.':'Space / ability button.'}`;}
+  return ready;
 }
 const characterStore=new CharacterStore(api,name=>{
   nickname=cleanPlayerName(name);$<HTMLInputElement>('#nickname').value=nickname;storage.set('fraudrun:name',nickname);void loadPersonalBest();
@@ -238,11 +249,11 @@ async function startRun() {
   finally{joining=false;button.disabled=false;button.innerHTML=`LET’S RUN ${icon('arrow')}`;}
 
 }
-function togglePause() {if(!game.active)return;game.paused=!game.paused;if(game.paused)gameAudio.pause();else gameAudio.resume();$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
+function togglePause() {if(!game.active)return;game.paused=!game.paused;$('#ability').hidden=game.paused;$('#powerup-hud').hidden=game.paused;if(game.paused)gameAudio.pause();else gameAudio.resume();$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
 $('#pause').onclick=togglePause;$('#resume').onclick=togglePause;
 $('#quit').onclick=()=>{game.stop();$('#pause-overlay').hidden=true;void finishRun({...game.state});};
 async function finishRun(state:RunState) {
-  gameAudio.finish();
+  gameAudio.finish();$('#ability').hidden=true;$('#powerup-hud').hidden=true;
   $('#pause').hidden=true;$('#pause-overlay').hidden=true;game.paused=false;finishing=state;
   lastScore=scoreFor(state.distance,state.coins);
   $('#final-score').textContent=format(lastScore);$('#final-distance').textContent=`${format(state.distance)}m`;$('#final-coins').textContent=format(state.coins);$('#final-speed').textContent=`${(speedAt(state.elapsed)/18).toFixed(1)}×`;

@@ -25,10 +25,24 @@ export function difficultyAt(seconds:number){
   return DIFFICULTY_STAGES[0];
 }
 export function waveInterval(seconds:number){const stage=difficultyAt(seconds);return stage.rows*stage.gap;}
+export type RunnerCharacter='leonard'|'ninja'|'james'|'swat';
+export const ABILITIES={
+  leonard:{name:'Second Wind',description:'Restore one heart · once per run',cooldown:0},
+  ninja:{name:'Shuriken',description:'Throw three shuriken down your lane · 30s cooldown',cooldown:30},
+  james:{name:'Ghost Mode',description:'Pass through obstacles for 4s · 35s cooldown',cooldown:35},
+  swat:{name:'Armour',description:'Absorb one hit · automatically recharges in 40s',cooldown:40}
+} as const;
+export type PowerupKind='heart'|'shield'|'magnet'|'double';
+export const POWERUPS={heart:{name:'HEART',duration:0},shield:{name:'SHIELD',duration:12},magnet:{name:'MAGNET',duration:8},double:{name:'DOUBLE COINS',duration:8}} as const;
+export interface Pickup {id:number;lane:number;z:number;kind:PowerupKind}
+export interface Shot {id:number;lane:number;z:number}
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
   route:RunMap; lastSafeLane:number; waveCount:number; elapsed: number; distance: number; coins: number; lives: number; lane: number;
   visualLane: number; jump: number; slide: number; invincible: number;
+  character:RunnerCharacter; cooldown:number; abilityUsed:boolean; ghost:number; armour:boolean;
+  shield:number; magnet:number; double:number; pickups:Pickup[]; pickupIn:number;
+  shots:Shot[]; throwsLeft:number; throwIn:number; effectFlash:number;
   entities: Entity[]; spawnIn: number; nextId: number; ended: boolean;
 }
 export function speedAt(seconds: number) { return Math.min(MAX_SPEED, BASE_SPEED + Math.max(0, seconds) * ACCELERATION); }
@@ -38,8 +52,9 @@ export function distanceAt(seconds: number) {
   return BASE_SPEED * r + 0.5 * ACCELERATION * r * r + Math.max(0, t - ramp) * MAX_SPEED;
 }
 export function scoreFor(distance: number, coins: number) { return Math.floor(distance * 2) + coins * 50; }
-export function freshRun(route:RunMap='office'): RunState {
+export function freshRun(route:RunMap='office',character:RunnerCharacter='leonard'): RunState {
   return { route, lastSafeLane:1, waveCount:0, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
+    character,cooldown:0,abilityUsed:false,ghost:0,armour:character==='swat',shield:0,magnet:0,double:0,pickups:[],pickupIn:12,shots:[],throwsLeft:0,throwIn:0,effectFlash:0,
     jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
@@ -74,39 +89,94 @@ export function makeWave(state: RunState, random = Math.random): Entity[] {
 
   return wave;
 }
-export function stepRun(state: RunState, dt: number, random = Math.random): { hit: boolean; collected: boolean; missedCoin:boolean } {
-  if (state.ended) return { hit: false, collected: false, missedCoin:false };
+/** Coins can be doubled; keep the same conservative physical density bound. */
+export function maxCoinsForDistance(distance:number){return (Math.floor(distance/3)+3)*2;}
+export function activateAbility(state:RunState){
+  if(state.ended||state.cooldown>0)return false;
+  if(state.character==='swat')return false; // Passive protection, no wasted activation.
+  if(state.character==='leonard'){
+    if(state.abilityUsed||state.lives>=3)return false;
+    state.lives=Math.min(3,state.lives+1);state.abilityUsed=true;
+  }else if(state.character==='james')state.ghost=4;
+  else {state.throwsLeft=3;state.throwIn=0;}
+  state.cooldown=ABILITIES[state.character].cooldown;state.effectFlash=.4;return true;
+}
+export function applyPowerup(state:RunState,kind:PowerupKind){
+  if(kind==='heart')state.lives=Math.min(3,state.lives+1);
+  else state[kind]=POWERUPS[kind].duration; // Refresh, never stack durations.
+  state.effectFlash=.4;
+}
+export interface RunEvents {hit:boolean;collected:boolean;missedCoin:boolean;pickup:PowerupKind|null;blocked:boolean;destroyed:boolean;thrown:boolean;expired:boolean}
+export function stepRun(state: RunState, dt: number, random = Math.random):RunEvents {
+  const events:RunEvents={hit:false,collected:false,missedCoin:false,pickup:null,blocked:false,destroyed:false,thrown:false,expired:false};
+  if (state.ended) return events;
   dt = Math.min(Math.max(dt, 0), 0.05);
   const previous = state.elapsed;
   state.elapsed = Math.min(MAX_RUN_SECONDS, state.elapsed + dt);
   const delta = distanceAt(state.elapsed) - distanceAt(previous);
   state.distance += delta;
   state.visualLane += (state.lane - state.visualLane) * Math.min(1, dt * 22);
-  state.jump = Math.max(0, state.jump - dt);
-  state.slide = Math.max(0, state.slide - dt);
-  state.invincible = Math.max(0, state.invincible - dt);
-  state.spawnIn -= dt;
-  if (state.spawnIn <= 0) {
-    state.entities.push(...makeWave(state, random));
-    state.spawnIn += waveInterval(state.elapsed);
+  for(const key of ['jump','slide','invincible','cooldown','ghost','shield','magnet','double','effectFlash'] as const){
+    const before=state[key];state[key]=Math.max(0,before-dt);
+    if(before>0&&state[key]===0&&['ghost','shield','magnet','double'].includes(key))events.expired=true;
   }
-  let hit = false, collected = false, missedCoin=false;
+  if(state.character==='swat'&&!state.armour&&state.cooldown===0)state.armour=true;
+  state.spawnIn -= dt;state.pickupIn-=dt;
+  if (state.spawnIn <= 0) {
+    const wave=makeWave(state, random);state.entities.push(...wave);
+    state.spawnIn += waveInterval(state.elapsed);
+    if(state.pickupIn<=0){
+      // Place a pickup on a known clear lane, a little before a real row.
+      const coin=wave.find(e=>e.kind==='coin');
+      if(coin){
+        const r=Math.max(0,Math.min(.999,random()));
+        const kind:PowerupKind=r<(state.elapsed<150?.14:.06)?'heart':r<.4?'shield':r<.7?'magnet':'double';
+        state.pickups.push({id:state.nextId++,lane:coin.lane,z:coin.z-10,kind});
+        state.pickupIn=14+random()*8;
+      }
+    }
+  }
+  for(const item of state.pickups){
+    const before=item.z;item.z-=delta;
+    if(before>6&&item.z<=6&&Math.abs(item.lane-state.visualLane)<.38&&jumpHeight(state.jump)*1.55<=1){
+      applyPowerup(state,item.kind);events.pickup=item.kind;item.z=-99;
+    }
+  }
+  state.pickups=state.pickups.filter(item=>item.z>0);
+  if(state.throwsLeft>0){
+    state.throwIn-=dt;
+    if(state.throwIn<=0){state.shots.push({id:state.nextId++,lane:state.lane,z:6});state.throwsLeft--;state.throwIn=.6;events.thrown=true;}
+  }
+  for(const entity of state.entities)entity.z-=delta;
+  for(const shot of state.shots){
+    const before=shot.z;shot.z+=120*dt;
+    const target=state.entities.filter(e=>e.kind!=='coin'&&!e.checked&&!e.collected&&e.lane===shot.lane&&e.z>=before-delta&&e.z<=shot.z+1).sort((a,b)=>a.z-b.z)[0];
+    if(target){target.collected=true;shot.z=999;events.destroyed=true;state.effectFlash=.3;}
+  }
+  state.shots=state.shots.filter(shot=>shot.z<125);
   for (const entity of state.entities) {
-    const before = entity.z;
-    entity.z -= delta;
-    if (!entity.checked && before > 6 && entity.z <= 6) {
+    if(entity.collected)continue;
+    // Magnet collects only coins in a local radius; every other pickup needs contact.
+    if(entity.kind==='coin'&&!entity.checked&&state.magnet>0&&entity.z>5&&entity.z<22&&Math.abs(entity.lane-state.visualLane)<=1.15){
+      state.coins+=state.double>0?2:1;entity.collected=true;events.collected=true;continue;
+    }
+    if (!entity.checked && entity.z+delta > 6 && entity.z <= 6) {
       entity.checked = true;
       const contactWidth=entity.kind==='coin'?.32:(OBSTACLE_WIDTHS[entity.kind]/2+.2)/1.6;
       if (Math.abs(entity.lane - state.visualLane) < contactWidth) {
-        if (entity.kind === 'coin' && jumpHeight(state.jump) * 1.55 <= 1) { state.coins++; entity.collected = true; collected = true; }
-        else if (state.invincible <= 0 && !avoids(entity.kind, state.jump, state.slide)) {
-          state.lives--; state.invincible = 1.5; hit = true;
+        if(entity.kind==='coin'){
+          if(jumpHeight(state.jump)*1.55<=1){state.coins+=state.double>0?2:1;entity.collected=true;events.collected=true;}
+        }else if(state.invincible<=0&&state.ghost<=0&&!avoids(entity.kind,state.jump,state.slide)){
+          if(state.shield>0){state.shield=0;events.blocked=true;}
+          else if(state.armour){state.armour=false;state.cooldown=40;events.blocked=true;}
+          else {state.lives--;events.hit=true;}
+          state.invincible=1.5;state.effectFlash=.4;
         }
       }
-      if(entity.kind==='coin'&&!entity.collected)missedCoin=true;
+      if(entity.kind==='coin'&&!entity.collected)events.missedCoin=true;
     }
   }
   state.entities = state.entities.filter(e => e.z > -8 && !e.collected);
   state.ended = state.lives <= 0 || state.elapsed >= MAX_RUN_SECONDS;
-  return { hit, collected, missedCoin };
+  return events;
 }

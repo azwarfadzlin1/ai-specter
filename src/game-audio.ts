@@ -14,6 +14,8 @@ export class GameAudio {
   private buffers=new Map<Sound,AudioBuffer>();
   private loading:Promise<void>|null=null;
   private music:AudioBufferSourceNode|null=null;
+  private musicGain:GainNode|null=null;
+  private synthVoices=new Set<OscillatorNode>();
   private voices=new Set<AudioBufferSourceNode>();
   private crashVoices=new Set<AudioBufferSourceNode>();
   private offset=0;
@@ -70,13 +72,29 @@ export class GameAudio {
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
   end(allowCrashTail=false){this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
   finish(){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.effect('end',.65);}
+  /** Original short synthesised cues: no extra downloads or overlapping media players. */
+  power(kind:string){
+    if(!this.enabled||this.phase!=='running'||!this.context||!this.master)return;
+    const notes:Record<string,number[]>={heart:[523,659,784],shield:[392,587,784],magnet:[330,440,660],double:[660,880,1100],ability:[440,660,880],thrown:[1100,220],destroyed:[180,80],blocked:[300,100],expired:[440,330]};
+    const frequencies=notes[kind];if(!frequencies)return;
+    const now=this.context.currentTime;
+    this.musicGain?.gain.cancelScheduledValues(now);this.musicGain?.gain.setValueAtTime(.14,now);this.musicGain?.gain.linearRampToValueAtTime(.32,now+.55);
+    frequencies.forEach((frequency,index)=>{
+      const oscillator=this.context!.createOscillator(),gain=this.context!.createGain(),start=now+index*.07;
+      oscillator.type=kind==='thrown'?'sawtooth':kind==='destroyed'||kind==='blocked'?'triangle':'sine';
+      oscillator.frequency.setValueAtTime(frequency,start);
+      gain.gain.setValueAtTime(.001,start);gain.gain.linearRampToValueAtTime(.09,start+.008);gain.gain.exponentialRampToValueAtTime(.001,start+.15);
+      oscillator.connect(gain);gain.connect(this.master!);this.synthVoices.add(oscillator);
+      oscillator.onended=()=>{this.synthVoices.delete(oscillator);oscillator.disconnect();gain.disconnect();};oscillator.start(start);oscillator.stop(start+.16);
+    });
+  }
   private resetCoinStreak(){this.coinStreak=0;this.lastCoin=-Infinity;}
   private playMusic(){
     const buffer=this.buffers.get('music');
     if(!this.enabled||this.phase!=='running'||this.music||!buffer||!this.context)return;
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;source.loop=true;gain.gain.value=.32;
-    source.connect(gain);gain.connect(this.master!);
+    source.connect(gain);gain.connect(this.master!);this.musicGain=gain;
     source.onended=()=>{source.disconnect();gain.disconnect();};
     this.startedAt=this.context.currentTime;this.music=source;
     source.start(0,this.offset%buffer.duration);
@@ -96,5 +114,5 @@ export class GameAudio {
     source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();};
     source.start();
   }
-  private stopEffects(allowCrashTail=false){for(const voice of this.voices){if(allowCrashTail&&this.crashVoices.has(voice))continue;voice.stop();this.voices.delete(voice);}}
+  private stopEffects(allowCrashTail=false){for(const voice of this.synthVoices){try{voice.stop();}catch{}}this.synthVoices.clear();for(const voice of this.voices){if(allowCrashTail&&this.crashVoices.has(voice))continue;voice.stop();this.voices.delete(voice);}}
 }

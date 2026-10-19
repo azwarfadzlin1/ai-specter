@@ -49,3 +49,20 @@ test('shared leaderboard validates runs, makes retries idempotent, keeps persona
     assert.equal((await call('/api/leaderboard')).body.players,2);
   }finally{await app.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('verified doubled coin earnings save once and become spendable without a schema change',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'fraud-powerup-test-'));const app=await createApp({production:true,dataDir:dir});
+ await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${app.server.address().port}`;
+ const call=async(path,data)=>{const r=await fetch(url+path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:undefined,body:data?JSON.stringify(data):undefined});return {status:r.status,body:await r.json()};};
+ try{
+  const {body:{token}}=await call('/api/runs/start',{name:'Powerup Tester'});
+  app.db.prepare('UPDATE sessions SET started=? WHERE token=?').run(Date.now()-11000,token);
+  const input={token,duration:10,distance:distanceAt(10),coins:80};
+  const saved=await call('/api/runs/finish',input);assert.equal(saved.status,201);assert.equal(saved.body.score,scoreFor(input.distance,80));
+  assert.equal((await call('/api/runs/finish',input)).status,200);
+  const profile=await call('/api/store?name=Powerup%20Tester');assert.equal(profile.body.balance,80);assert.equal(profile.body.earned,80);
+  const extra=await call('/api/runs/start',{name:'Bound Tester'});app.db.prepare('UPDATE sessions SET started=? WHERE token=?').run(Date.now()-11000,extra.body.token);
+  assert.equal((await call('/api/runs/finish',{...input,token:extra.body.token,coins:10000})).status,400);
+ }finally{await app.close();rmSync(dir,{recursive:true,force:true});}
+});

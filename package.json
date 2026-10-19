@@ -17,6 +17,7 @@
     "prepare:previews": "node scripts/prepare-character-previews.mjs",
     "prepare:paid": "node scripts/prepare-paid-characters.mjs",
     "prepare:racing": "node scripts/prepare-racing-track.mjs",
+    "prepare:powerups": "node scripts/prepare-powerups.mjs",
     "prepare:monster": "node scripts/prepare-monster.mjs"
   },
   "dependencies": {

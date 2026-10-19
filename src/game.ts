@@ -1,11 +1,12 @@
-import { freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
+import { activateAbility, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
-export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed') => void; pause: () => void }
+export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed' | 'heart' | 'shield' | 'magnet' | 'double' | 'blocked' | 'destroyed' | 'thrown' | 'expired' | 'ability') => void; pause: () => void }
 export class RunnerGame {
   canvas: HTMLCanvasElement;
   ctx!: CanvasRenderingContext2D;
   office: OfficeScene | null = null;
+  character:import('./rules.ts').RunnerCharacter='leonard';
   route: import('./rules.ts').RunMap = 'office';
   state = freshRun();
   active = false;
@@ -51,7 +52,8 @@ export class RunnerGame {
     window.addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !this.active) return;
       const key = e.key.toLowerCase();
-      const action = ({ arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'jump', w: 'jump', ' ': 'jump', arrowdown: 'slide', s: 'slide' } as const)[key as 'a'];
+      const action = ({ arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'jump', w: 'jump', arrowdown: 'slide', s: 'slide' } as const)[key as 'a'];
+      if(key===' '&&!e.repeat){e.preventDefault();this.useAbility();}
       if (action) { e.preventDefault(); this.input(action); }
       if ((key === 'escape' || key === 'p') && !e.repeat) this.hooks.pause();
     });
@@ -68,7 +70,8 @@ export class RunnerGame {
     this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  start() { this.state = freshRun(this.route); this.active = true; this.paused = false; this.milestone = 1; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
+  start() { this.state = freshRun(this.route,this.character); this.active = true; this.paused = false; this.milestone = 1; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
+  useAbility(){if(this.active&&!this.paused&&activateAbility(this.state)){this.hooks.event('ability');this.hooks.update(this.state);}}
   stop() { this.active = false; }
   input(action: 'left' | 'right' | 'jump' | 'slide') {
     if (!this.active || this.paused) return;
@@ -98,6 +101,8 @@ export class RunnerGame {
       const events = stepRun(this.state, dt);
       if(events.missedCoin)this.hooks.event('coinMiss');
       if (events.hit) { this.shake = 0.4; this.hooks.event('hit'); }
+      if(events.pickup)this.hooks.event(events.pickup);
+      for(const kind of ['blocked','destroyed','thrown','expired'] as const)if(events[kind])this.hooks.event(kind);
       if (events.collected) this.hooks.event('coin');
       const stage = difficultyAt(this.state.elapsed).level;
       if (stage > this.milestone) { this.milestone = stage; this.hooks.event('speed'); }
@@ -179,6 +184,7 @@ export class RunnerGame {
       const monsterScale=Math.min(w/480,1.3)*(.72+(3-this.state.lives)*.12);
       this.drawCrawlMonster(monsterX,h*(.98-(3-this.state.lives)*.018)+bob*.5,monsterScale);
     }
+    if(this.active){for(const item of this.state.pickups){const p=this.project(item.lane,item.z);c.fillStyle='#c4ff59';c.font=`bold ${Math.max(12,24*p.s)}px system-ui`;c.textAlign='center';c.fillText(({heart:'♥',shield:'★',magnet:'M',double:'2×'})[item.kind],p.x,p.y-24*p.s);}}
     const vignette = c.createLinearGradient(0,h*.8,0,h); vignette.addColorStop(0,'#080c1600'); vignette.addColorStop(1,'#080c16c0'); c.fillStyle=vignette;c.fillRect(0,h*.8,w,h*.2);
     if (this.shake) { c.fillStyle=`rgba(255,78,104,${this.shake*.4})`;c.fillRect(0,0,w,h); }
     c.restore();

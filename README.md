@@ -161,3 +161,14 @@ row spacing to 0.47 seconds. Adjacent clear lanes, uniform full-row actions, and
 spacing between mandatory actions keep the patterns achievable. The HUD shows
 the level, and a toast announces each progression. Speed and scoring formulas
 are unchanged, so server run verification and existing scores still work.
+
+
+### Character abilities and collectible power-ups
+
+Jump with W / Up; Space activates the equipped character's ability. Phones have a large ability button; swipe gestures still control movement. Leonard heals one heart once per run (only when hurt), Ninja throws three lane-targeted shuriken with a 30s cooldown, James passes through obstacles for 4s with a 35s cooldown, and SWAT starts with passive armour that absorbs one hit and recharges in 40s. Timers advance only during active gameplay.
+
+Collect a labelled mushroom to restore one heart (maximum three), a star for a one-hit shield lasting up to 12s, a blue mystery block for an 8s coin magnet, or a gold mystery block for 8s of doubled coin earnings. Repeat pickups refresh their timer. Shields are consumed before armour; one collision never consumes both. Ghost Mode and normal post-hit invulnerability preserve protection. Pickups spawn in clear lanes roughly every 14–22s after an initial delay; healing is rarer after 150s. Coins require physical contact unless Magnet is active.
+
+Doubled coins count toward both score and the existing name-based store balance after a successful save. No Supabase migration is needed. The API keeps duration/distance checks and uses a doubled upper bound for valid coin totals. Short original synthesised cues cover collection, abilities, throws, destruction, protection breaking and expiry; mute/pause/end cancel them. Important effects briefly lower music volume.
+
+The supplied power-up GLBs live in `public/models/powerup`. `npm run prepare:powerups` makes the mystery block's mobile texture variant; runtime fallback shapes remain available if model downloads fail.

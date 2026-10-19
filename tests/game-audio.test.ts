@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs';
 import {GameAudio,SOUND_ASSETS} from '../src/game-audio.ts';
 
 function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
-  const sources:any[]=[];
+  const sources:any[]=[],oscillators:any[]=[];
   const context={currentTime:0,resumed:0,destination:{},
     resume(){this.resumed++;return Promise.resolve();},
-    createGain:()=>({gain:{value:1},connect(){},disconnect(){}}),
+    createGain:()=>({gain:{value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}}),
     decodeAudioData:async()=>({duration:60}),
+    createOscillator:()=>{const oscillator={type:'sine',frequency:{setValueAtTime(){}},stopped:false,onended:null as null|(()=>void),connect(){},disconnect(){},start(){},stop(at?:number){if(at===undefined){this.stopped=true;this.onended?.();}}};oscillators.push(oscillator);return oscillator;},
     createBufferSource:()=>{
       const source={buffer:null,loop:false,playbackRate:{value:1},stopped:false,starts:[] as number[][],onended:null as null|(()=>void),
         connect(){},disconnect(){},start(...args:number[]){this.starts.push(args);},stop(){this.stopped=true;this.onended?.();}};
@@ -17,7 +18,7 @@ function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
   };
   const errors:string[]=[];
   const audio=new GameAudio(enabled,message=>errors.push(message),()=>context as unknown as AudioContext,read);
-  return {audio,context,sources,errors};
+  return {audio,context,sources,errors,oscillators};
 }
 
 test('music loops once, resumes at its paused position, and restarts from zero for another run',async()=>{
@@ -88,4 +89,14 @@ test('ending a run plays the end file once and a new run stops the previous end 
   audio.finish();assert.equal(sources.length,2);
   audio.start();assert.equal(sources[1].stopped,true);assert.equal(sources[2].loop,true);
   audio.pause();audio.finish();assert.equal(sources.at(-1).loop,false);
+});
+
+
+test('power-up cues respect mute, pause and run lifetime, and cancel all scheduled voices',async()=>{
+ const {audio,oscillators}=fixture();await audio.unlock();audio.power('heart');assert.equal(oscillators.length,0);
+ audio.start();for(const kind of ['heart','shield','magnet','double','ability','thrown','destroyed','blocked','expired'])audio.power(kind);
+ assert.equal(oscillators.length,23);audio.pause();assert.ok(oscillators.every(o=>o.stopped));
+ const count=oscillators.length;audio.power('heart');assert.equal(oscillators.length,count);
+ audio.resume();audio.power('shield');audio.setEnabled(false);assert.ok(oscillators.every(o=>o.stopped));
+ audio.power('heart');assert.equal(oscillators.length,count+3);audio.setEnabled(true);audio.power('ability');audio.end();assert.ok(oscillators.every(o=>o.stopped));
 });
