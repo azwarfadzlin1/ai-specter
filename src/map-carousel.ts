@@ -42,7 +42,7 @@ export class MapCarousel {
     };
     this.viewport.addEventListener('keydown',event=>{
       const keys:Record<string,number>={ArrowLeft:this.index-1,ArrowRight:this.index+1,Home:0,End:RUN_MAPS.length-1};
-      if(event.key in keys){event.preventDefault();this.select(keys[event.key]);}
+      if(event.key in keys){event.preventDefault();this.select(keys[event.key]);this.cards[this.index].focus({preventScroll:true});}
     });
     this.viewport.addEventListener('scroll',()=>{
       clearTimeout(this.scrollTimer);
@@ -65,6 +65,7 @@ export class MapCarousel {
     this.cards.forEach((card,i)=>{
       card.classList.toggle('is-selected',i===this.index);card.classList.toggle('is-before',i<this.index);
       card.classList.toggle('is-after',i>this.index);card.setAttribute('aria-pressed',String(i===this.index));
+      card.tabIndex=i===this.index?0:-1;
     });
     this.root.querySelectorAll('[data-map-dot]').forEach((dot,i)=>{dot.setAttribute('aria-pressed',String(i===this.index));});
     this.root.querySelector('.map-selection-status')!.textContent=`${this.index+1} / 3 · ${map.name}`;

@@ -48,4 +48,17 @@ body[data-screen=setup] .game-topline{min-height:23px}
 }
 @media(max-height:650px){.map-card-visual{height:120px}.map-picker-heading h2{font-size:26px}.map-card-copy p{display:none}.map-picker{padding-block:12px;gap:6px}.map-card-copy h3{font-size:23px}.map-carousel-viewport{padding-block:12px 14px}}
 @media(max-width:360px){.map-picker-heading h2{font-size:23px;letter-spacing:0}.map-picker-heading p{font-size:9px}.map-picker-footer .map-continue{font-size:15px;padding-inline:12px}.map-picker-footer{gap:5px}.map-card-copy{padding-block:10px 12px}}
+@media(max-height:530px) and (orientation:landscape){
+  body[data-screen=maps] .topbar{height:50px}
+  body[data-screen=maps] .layout{height:calc(100dvh - 50px);padding:6px 12px;max-width:none}
+  body[data-screen=maps] .game-section{display:flex;flex-direction:column;height:100%;min-height:0}
+  body[data-screen=maps] .game-topline{flex-shrink:0;min-height:20px;margin-bottom:4px}
+  body[data-screen=maps] .game-frame{flex:1 1 0;height:auto;min-height:0;width:100%}
+  body[data-screen=maps] .game-bottomline{display:none}
+  .map-picker{padding-block:6px;gap:4px}.map-picker-heading>span,.map-picker-heading p,.map-picker-footer>small,.map-dots{display:none}
+  .map-picker-heading h2{font-size:24px;margin-block:5px}
+  .map-carousel-viewport{--map-card-width:260px;padding-block:8px 10px}.map-card-visual{height:100px}
+  .map-card-copy{padding:8px 12px}.map-card-copy h3{font-size:21px;margin-block:4px}.map-card-copy small{font-size:7px}
+  .map-picker-footer{gap:4px}.map-picker-footer .map-continue{min-height:36px;padding:7px 18px;font-size:16px}
+}
 @media(prefers-reduced-motion:reduce){.map-card,.map-card-visual img{transition:none}.map-card.is-before,.map-card.is-after{transform:scale(.9)}}
