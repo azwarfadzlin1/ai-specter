@@ -108,14 +108,14 @@ The frontend uses TypeScript, Vite, Three.js, and a Canvas 2D fallback. Google F
 
 ## Maps and coin store
 
-Each route has three exclusive, jumpable hazards:
+Each route has three exclusive hazards:
 
 | Map | Obstacles |
 | --- | --- |
-| Fiuu HQ | Guardrail, Space Mine, Traffic Cone |
-| City District | Red Barrier, White Barrier, Racing Pylon |
+| Fiuu HQ | Guardrail, Space Mine, Laser Firewall |
+| City District | Red Barrier, Overhead Barrier, Racing Pylon |
 | Suburban Area | Cheep Cheep, Bullet Bill, Boo |
-| Racing Track | Speed Bump, Track Wall, Track Ramp |
+| Racing Track | Speed Bump, Track Wall, Low Track Gate |
 
 The Store button loads a collection by runner name. All saved runs contribute coins,
 including earlier runs. Spending coins does not reduce leaderboard scores. James costs
