@@ -52,7 +52,7 @@ export function modelThumbnail(model: THREE.Object3D, renderer: THREE.WebGLRende
   const key=new THREE.DirectionalLight('#ffffff',3);key.position.set(3,4,5);scene.add(key);
   const copy=cloneRig(model);scene.add(copy);copy.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(copy), centre=bounds.getCenter(new THREE.Vector3()), size=bounds.getSize(new THREE.Vector3());
-  const camera=new THREE.PerspectiveCamera(35,1,.01,100), d=Math.max(size.x,size.y,size.z)*2.1;
+  const d=Math.max(size.x,size.y,size.z)*2.1,camera=new THREE.PerspectiveCamera(35,1,.01,Math.max(100,d*8));
   camera.position.copy(centre).add(new THREE.Vector3(d*.4,d*.2,d));camera.lookAt(centre);
   renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png');
 }
