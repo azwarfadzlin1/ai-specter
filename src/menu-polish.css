@@ -1,0 +1,40 @@
+/* Clear menu actions and standings beside the canvas, never over gameplay. */
+#setup-back,#store-setup,#store-result,#change-runner{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:12px;padding:13px 16px;font-size:14px;line-height:1.35;font-weight:800;letter-spacing:.3px;border:1px solid #a9b887;border-radius:10px;color:#eef7df;background:#29333d;white-space:normal;text-align:center}
+#store-setup,#store-result{color:#c4ff49;border-color:#c4ff4999;background:linear-gradient(120deg,#35442b,#202a31)}
+#arcade-home{min-height:44px;padding:10px 16px;font-size:13px;font-weight:800;letter-spacing:.4px;border-radius:8px;white-space:nowrap}
+.game-topline:has(#arcade-home:not([hidden])){min-height:46px;height:auto;gap:12px}
+.top-actions #store-top{min-height:48px;padding:12px 20px;font-size:14px;font-weight:800}
+.selected-map-chip{min-height:72px}.selected-map-chip b{font-size:12px;color:#c4ff49}
+.side-panel .leaderboard-card{overflow:hidden}.side-panel #leaderboard{max-height:530px;overflow-y:auto;overscroll-behavior:contain}.side-panel .leaderboard-row{min-height:43px;padding:10px 12px;gap:8px}.side-panel .board-name{font-size:12px;overflow:hidden;text-overflow:ellipsis}.side-panel .board-score{font-size:16px;white-space:nowrap}.side-panel .board-avatar{width:30px;height:30px;flex-shrink:0}.side-panel .rank-number{width:20px;flex-shrink:0}.side-panel .panel-heading h2{font-size:23px}
+@media(min-width:1100px){
+ body[data-screen=landing] .layout{grid-template-columns:230px minmax(0,1fr) 290px;gap:20px;max-width:1800px}
+ body:is([data-screen=maps],[data-screen=setup],[data-screen=playing]) .layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:start;gap:24px;max-width:1700px;padding:12px 24px}
+ body:is([data-screen=landing],[data-screen=maps],[data-screen=setup],[data-screen=playing]) .layout>.side-panel{display:block;position:static;width:auto;min-width:0;padding-top:0;margin:0;align-self:start;z-index:auto}
+ body[data-screen=landing] .layout>.side-panel{padding-top:24px}
+ body:is([data-screen=setup],[data-screen=playing],[data-screen=maps]) .layout>.side-panel{padding-top:46px}
+ body[data-screen=landing] .leaderboard-card{box-shadow:none}
+ body[data-screen=maps] .game-frame{height:calc(100dvh - 172px)}
+ body[data-screen=setup] .game-frame{height:calc(100dvh - 172px);min-height:490px}
+ body[data-screen=playing] .game-frame{height:calc(100dvh - 150px)}
+ body[data-screen=playing] .layout>.side-panel{padding-top:0}
+ .side-panel .phone-card,.side-panel .obstacle-card{display:none}
+ body[data-screen=landing] .side-panel .display-link{display:block}
+ .side-panel .leaderboard-columns{display:none}
+ body[data-screen=landing] .side-panel .leaderboard-footer{display:flex;padding:14px}
+}
+@media(max-width:1099px){
+ body:is([data-screen=landing],[data-screen=maps],[data-screen=setup]) .layout>.side-panel{position:static;display:block;width:auto;margin:18px 0 0;grid-column:1/-1;padding:0}
+ body:is([data-screen=maps],[data-screen=setup]) .layout{display:block}
+ body[data-screen=landing] .side-panel .display-link{display:block}
+ .side-panel .phone-card,.side-panel .obstacle-card{display:none}
+ body[data-screen=playing] .layout>.side-panel{display:none}
+}
+@media(max-width:700px){
+ #setup-back,#store-setup{min-height:52px;font-size:13px;padding:13px 12px}
+ .top-actions #store-top{min-height:46px;padding:10px 13px;font-size:13px}
+ #arcade-home{min-height:44px;padding:10px 13px;font-size:12px}
+ .game-topline{min-height:46px;gap:10px}
+ body[data-screen=maps] .game-frame{height:calc(100dvh - 148px);min-height:420px}
+ .side-panel .leaderboard-card .panel-heading h2{font-size:24px}.side-panel #leaderboard{max-height:none}
+}
+@media(max-height:550px) and (orientation:landscape){#setup-back,#store-setup{min-height:46px}.game-topline{min-height:44px}}

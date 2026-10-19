@@ -7,6 +7,7 @@ import './neon.css';
 import './responsive.css';
 import './map-carousel.css';
 import './arcade-menu.css';
+import './menu-polish.css';
 import {MapCarousel,RUN_MAPS,type RunMap} from './map-carousel.ts';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
@@ -29,10 +30,8 @@ const $ = <T extends HTMLElement = HTMLElement>(selector:string) => document.que
 const format = (n:number) => Math.floor(n).toLocaleString('en-US');
 const storage = { get(key:string) { try { return localStorage.getItem(key); } catch { return null; } }, set(key:string,value:string) { try { localStorage.setItem(key,value); } catch {} }, remove(key:string) { try { localStorage.removeItem(key); } catch {} } };
 let nickname = storage.get('fraudrun:name') || '';
-let runnerColor = storage.get('fraudrun:color') || '#c4ff59';
-let portrait = storage.get('fraudrun:portrait');
 let soundOn = storage.get('fraudrun:sound') !== 'false';
-let config = { aiEnabled:false, joinUrl:location.origin, public:false };
+let config = { joinUrl:location.origin, public:false };
 let token = '', joining=false, finishing:RunState|null = null, saving=false;
 const bestKey = (name:string) => `fraudrun:best:${playerNameKey(name)}`;
 let best = Number(storage.get(bestKey(nickname))||0), lastScore=0;
@@ -63,9 +62,9 @@ document.querySelector('#app')!.innerHTML = `
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><div class="speed-track"><i id="speed-fill"></i></div></div>
-        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="avatar-link store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button class="avatar-link" id="avatar">${icon('user')} Make it your runner ${icon('chevron')}</button><button type="button" class="avatar-link" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
+        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
-        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="avatar-link store-open" id="store-result">SPEND YOUR COINS →</button><button class="avatar-link" id="change-runner">Change runner</button></div></div>
+        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">SPEND YOUR COINS →</button><button class="button subtle setup-action" id="change-runner">Change runner</button></div></div>
         <div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
@@ -73,7 +72,7 @@ document.querySelector('#app')!.innerHTML = `
       <div class="touch-controls" aria-label="Game controls"><button data-action="left" aria-label="Move left">${icon('left')}</button><button data-action="jump" aria-label="Jump">${icon('up')}<span>JUMP</span></button><button data-action="slide" aria-label="Slide">${icon('down')}<span>SLIDE</span></button><button data-action="right" aria-label="Move right">${icon('right')}</button></div>
     </section>
     <aside class="side-panel"><nav class="mobile-arcade-nav" aria-label="Arcade shortcuts"><button type="button" id="store-mobile">COIN STORE ↗</button><a href="/leaderboard.html">TOP 30 ↗</a></nav>
-      <section class="leaderboard-card"><div class="panel-heading"><div><div class="eyebrow">THE ONES TO BEAT</div><h2>${icon('trophy')} Top runner</h2></div><span class="live-label"><i></i> LIVE</span></div><div class="leaderboard-columns"><span>RANK / RUNNER</span><span>POINTS</span></div><ol id="leaderboard"></ol><p class="board-status" id="board-status" role="status">Connecting to the leaderboard…</p><div class="leaderboard-footer"><span id="player-count">0 runners</span><button id="refresh-board">Refresh ↻</button></div></section>
+      <section class="leaderboard-card"><div class="panel-heading"><div><div class="eyebrow">THE ONES TO BEAT</div><h2>${icon('trophy')} Top 10 runners</h2></div><span class="live-label"><i></i> LIVE</span></div><div class="leaderboard-columns"><span>RANK / RUNNER</span><span>POINTS</span></div><ol id="leaderboard"></ol><p class="board-status" id="board-status" role="status">Connecting to the leaderboard…</p><div class="leaderboard-footer"><span id="player-count">0 runners</span><button id="refresh-board">Refresh ↻</button></div></section>
       <button class="phone-card" id="join-card"><div class="qr-mini">${icon('qr')}</div><div><strong>Your phone. Your high score.</strong><p>Scan, run, compete.<br>No download needed.</p></div>${icon('arrow')}</button>
       <section class="obstacle-card"><h2>KNOW YOUR OBSTACLES</h2><div><span class="enemy amber-enemy">≋</span><p><strong>Guardrails</strong><span>Jump or change lanes</span></p></div><div><span class="enemy pink-enemy">✳</span><p><strong>Space mines</strong><span>Jump or go around</span></p></div><div><span class="enemy amber-enemy">▲</span><p><strong>Traffic cones</strong><span>Jump or dodge</span></p></div></section>
       <a class="display-link" href="/leaderboard.html">${icon('external')} View top 30 runners →</a>
@@ -81,7 +80,7 @@ document.querySelector('#app')!.innerHTML = `
   </main>
   <footer><span>BUILT FOR THE FIUUTURE.</span><span>FIUU DAY <i>✳</i> AI SPECTRE 2026</span><span>CREATE. PLAY. COMPETE.</span></footer>
   <dialog id="join-dialog"><button class="dialog-close icon-button" data-close aria-label="Close">${icon('close')}</button><div class="eyebrow">TAKE THE CHASE WITH YOU</div><h2>Scan. Run. Repeat.</h2><p id="join-description">Connect your phone to the same Wi-Fi as this computer, then scan.</p><canvas id="join-qr"></canvas><label for="join-url">GAME ADDRESS</label><input id="join-url" readonly/><button class="button primary" id="copy-url">COPY GAME LINK ${icon('qr')}</button><p class="dialog-note">For access over mobile data, the game needs public hosting. Office Wi-Fi may block connections between devices.</p></dialog>
-  <dialog id="avatar-dialog"><button class="dialog-close icon-button" data-close aria-label="Close">${icon('close')}</button><div class="eyebrow">MAIN CHARACTER ENERGY</div><h2>Make it your runner.</h2><p>Pick your colours, or put yourself in the chase.</p><div class="avatar-preview" id="avatar-preview">${icon('user')}</div><div class="color-picker">${['#c4ff59','#b18aff','#5cdbf0','#ff9b6b'].map((color,i)=>`<button class="color-option" data-color="${color}" style="--swatch:${color}" aria-label="${['Lime','Violet','Cyan','Orange'][i]} runner"></button>`).join('')}</div><label class="button subtle upload-button" for="selfie">${icon('user')} Upload / take a selfie<input id="selfie" type="file" accept="image/jpeg,image/png,image/webp" capture="user" hidden/></label><p class="dialog-note">Your selfie stays in this browser unless you choose AI generation. Use a centred, front-facing photo.</p><div class="ai-options"><label class="consent"><input type="checkbox" id="ai-consent"/> I agree to send my selfie to OpenAI to create an avatar.</label><label for="avatar-code">EVENT AI PASSCODE</label><input id="avatar-code" type="password" placeholder="Ask your event host" autocomplete="off"/><button class="button subtle" id="generate-avatar">${icon('spark')} Generate AI avatar</button><p class="dialog-note" id="ai-note"></p></div><p id="avatar-status" class="form-error" role="status"></p><button class="button primary" id="save-avatar">SAVE MY RUNNER ${icon('check')}</button><button class="avatar-link" id="reset-avatar">Use default character</button></dialog>
+
 `;
 
 $('#nickname').setAttribute('value',nickname);
@@ -102,10 +101,11 @@ const game = new RunnerGame($('#game'), {
   event(kind) { if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`SPEED UP! ${(speedAt(game.state.elapsed)/18).toFixed(1)}×`);} },
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
-game.color=runnerColor;game.setPortrait(portrait);
+game.color='#c4ff59';game.setPortrait(null);
 function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   screen=next;document.body.dataset.screen=displayMode?'display':next;
+  $('.side-panel').setAttribute('aria-label','Top 10 runners');
   window.scrollTo({top:0,left:0,behavior:'instant'});
   if(next!=='playing'&&!game.active){
     game.state=freshRun();game.paused=false;game.office?.resetRunnerAnimation();
@@ -178,7 +178,7 @@ updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:so
 $('#pause-sound').onclick=()=>$('#sound').click();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)gameAudio.pause();});
 async function api(path:string,input?:unknown) {
-  const response=await fetch(path,{method:input?'POST':'GET',headers:input?{'Content-Type':'application/json'}:undefined,body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(path==='/api/avatar'?190000:12000)});
+  const response=await fetch(path,{method:input?'POST':'GET',headers:input?{'Content-Type':'application/json'}:undefined,body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(12000)});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not connect. Please try again.');return result;
 }
 async function applyCharacter(id:CharacterId){
@@ -272,7 +272,7 @@ async function refreshLeaderboard() {
   if(refreshing)return;refreshing=true;
   try {
     const data=await api('/api/leaderboard');const list=$('#leaderboard');list.replaceChildren();
-    data.entries.slice(0,displayMode?30:1).forEach((entry:{name:string;score:number},i:number)=>{
+    data.entries.slice(0,displayMode?30:10).forEach((entry:{name:string;score:number},i:number)=>{
       const li=document.createElement('li');li.className=`leaderboard-row rank-${i+1}`;
       const rank=document.createElement('span');rank.className='rank-number';rank.textContent=String(i+1).padStart(2,'0');
       const avatar=document.createElement('span');avatar.className='board-avatar';avatar.textContent=entry.name.slice(0,2).toUpperCase();
@@ -286,7 +286,7 @@ async function refreshLeaderboard() {
   finally{refreshing=false;}
 }
 $('#refresh-board').onclick=()=>void refreshLeaderboard();void refreshLeaderboard();setInterval(()=>{if(!document.hidden)void refreshLeaderboard();},5000);
-async function loadConfig() {try{config=await api('/api/config');}catch{}updateAI();}
+async function loadConfig() {try{config=await api('/api/config');}catch{}}
 void loadConfig();
 document.querySelectorAll<HTMLElement>('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog')?.close());
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}}));
@@ -299,14 +299,4 @@ async function openJoin() {
 $('#join-top').onclick=()=>void openJoin();$('#join-card').onclick=()=>void openJoin();
 $('#copy-url').onclick=async()=>{const input=$<HTMLInputElement>('#join-url');try{await navigator.clipboard.writeText(input.value);$('#copy-url').textContent='LINK COPIED';}catch{input.focus();input.select();$('#copy-url').textContent='SELECTED — COPY THE LINK';}setTimeout(()=>$('#copy-url').innerHTML=`COPY GAME LINK ${icon('qr')}`,2500);};
 
-let draftPortrait=portrait,draftColor=runnerColor,rawSelfie:string|null=null,generating=false;
-function previewAvatar(){const preview=$('#avatar-preview');preview.style.setProperty('--runner-color',draftColor);preview.replaceChildren();if(draftPortrait){const image=new Image();image.src=draftPortrait;image.alt='Your runner avatar';preview.append(image);}else preview.innerHTML=icon('user');document.querySelectorAll<HTMLElement>('[data-color]').forEach(button=>{const selected=button.dataset.color===draftColor;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));});}
-function updateAI(){const enabled=config.aiEnabled;const button=$<HTMLButtonElement>('#generate-avatar');button.disabled=!enabled||generating||!rawSelfie;$('#ai-note').textContent=enabled?'AI generation can take a minute and uses the event host’s API credits. Your photo is sent only when you press Generate.':'AI generation is not configured yet. Upload a selfie to use it directly, or pick a default runner.';}
-$('#avatar').onclick=()=>{draftPortrait=portrait;draftColor=runnerColor;rawSelfie=null;$('#avatar-status').textContent='';$<HTMLInputElement>('#ai-consent').checked=false;previewAvatar();updateAI();$<HTMLDialogElement>('#avatar-dialog').showModal();};
-document.querySelectorAll<HTMLElement>('[data-color]').forEach(button=>button.onclick=()=>{draftColor=button.dataset.color!;previewAvatar();});
-async function resizeImage(source:string,size:number):Promise<string>{return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>{const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const ctx=canvas.getContext('2d')!;const side=Math.min(image.naturalWidth,image.naturalHeight);ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);resolve(canvas.toDataURL('image/jpeg',.88));};image.onerror=()=>reject(new Error('Could not read that image. Try a JPG or PNG.'));image.src=source;});}
-$('#selfie').addEventListener('change',async()=>{const input=$<HTMLInputElement>('#selfie'),file=input.files?.[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12_000_000){$('#avatar-status').textContent='Choose a JPG, PNG or WebP under 12 MB.';return;}const url=URL.createObjectURL(file);try{rawSelfie=await resizeImage(url,768);draftPortrait=await resizeImage(url,256);$('#avatar-status').textContent='Selfie ready. Save it directly or generate an AI avatar.';previewAvatar();updateAI();}catch(error){$('#avatar-status').textContent=(error as Error).message;}finally{URL.revokeObjectURL(url);input.value='';}});
-$('#generate-avatar').onclick=async()=>{if(!rawSelfie||generating)return;if(!$<HTMLInputElement>('#ai-consent').checked){$('#avatar-status').textContent='Please agree to send your selfie before generating.';return;}generating=true;updateAI();$<HTMLButtonElement>('#save-avatar').disabled=true;$('#avatar-status').textContent='Creating your AI runner… this can take a minute.';try{const result=await api('/api/avatar',{image:rawSelfie,code:$<HTMLInputElement>('#avatar-code').value,consent:true});draftPortrait=await resizeImage(result.image,256);previewAvatar();$('#avatar-status').textContent='Your AI avatar is ready. Save your runner to use it.';}catch(error){$('#avatar-status').textContent=(error as Error).message;}finally{generating=false;updateAI();$<HTMLButtonElement>('#save-avatar').disabled=false;}};
-$('#save-avatar').onclick=()=>{portrait=draftPortrait;runnerColor=draftColor;storage.set('fraudrun:color',runnerColor);if(portrait)storage.set('fraudrun:portrait',portrait);else storage.remove('fraudrun:portrait');game.color=runnerColor;game.setPortrait(portrait);$<HTMLDialogElement>('#avatar-dialog').close();};
-$('#reset-avatar').onclick=()=>{draftPortrait=null;rawSelfie=null;previewAvatar();updateAI();};
 if(displayMode)game.stop();

@@ -20,7 +20,7 @@ export class MapCarousel {
     root.classList.add('map-picker');root.setAttribute('aria-label','Choose your map');
     root.setAttribute('aria-roledescription','carousel');
     root.innerHTML=`
-      <header class="map-picker-heading"><span>CHOOSE YOUR WORLD</span><h2>WHERE WILL YOU RUN?</h2><p>Swipe through the maps, or use the arrows.</p></header>
+      <header class="map-picker-heading"><span>CHOOSE YOUR WORLD</span><h2>WHERE WILL YOU RUN?</h2></header>
       <div class="map-carousel-shell">
         <button type="button" class="map-arrow map-prev" aria-label="Previous map">←</button>
         <div class="map-carousel-viewport" tabindex="0" aria-label="Map previews. Use left and right arrow keys.">

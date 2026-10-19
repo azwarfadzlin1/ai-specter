@@ -22,7 +22,7 @@ test('packaged API starts without TypeScript sources or frontend dependencies', 
     await new Promise(r=>server.listen(0,'127.0.0.1',r));
     const response=await fetch(`http://127.0.0.1:${server.address().port}/api/config`);
     assert.equal(response.status,200);
-    assert.equal(typeof (await response.json()).aiEnabled,'boolean');
+    assert.equal(typeof (await response.json()).public,'boolean');
   } finally {
     if(server?.listening)await new Promise(r=>server.close(r));
     await app?.close();

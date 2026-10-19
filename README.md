@@ -52,15 +52,11 @@ The Node server stores runs in SQLite at `data/fraud-run.sqlite` by default. All
 
 Submission uses single-use server-issued run tokens, server-calculated scores, duration/distance plausibility checks, request limits, and input validation. Retrying a successfully saved token returns the original result without creating a duplicate run. Validation is not fully authoritative: a modified browser can fabricate plausible gameplay. Scores are tied to normalized names across browsers and devices (`Azwar`, `azwar`, and ` azwar ` share one history). A different name selects another history; old scores remain. The browser remembers the last name used. No email, password or Supabase Auth setup is required. Existing SQLite runs are regrouped by name without deleting them; they are not automatically uploaded to Supabase.
 
-## Selfie and AI avatars
+## Runner characters
 
-**Available immediately:** select runner colours, upload/take a selfie, and use the portrait as the runner's head. Selfies and generated portraits are retained only in the browser's local storage, not the leaderboard database. Use **Use default character**, then **Save my runner** to remove a portrait. The square crop uses the centre of the image.
-
-**Optional AI generation:** copy `.env.example` to `.env`, set `OPENAI_API_KEY` and `AVATAR_ACCESS_CODE`, then restart the server. Model defaults to `gpt-image-1.5`, configurable via `OPENAI_IMAGE_MODEL`. API billing and image-model access are required. The UI is disabled until both key and passcode exist. Players must upload a selfie, give explicit consent, and enter the event passcode. The backend sends the selfie to OpenAI's Images Edits API, returns the generated portrait, and does not save either image to disk. Generation is rate-limited, with one request at a time and ten requests per network IP per UTC day; this limit may be shared by attendees behind the same NAT. Failed provider requests count toward that quota. The key is never included in the browser bundle.
-
-API implementation reference: https://developers.openai.com/api/reference/resources/images/methods/edit
-
-AI avatar generation has not been live-tested without an API key. The core runner currently uses procedural game logic; AI is the optional personalized avatar feature. Character bodies are preset animations, with the portrait composited on top.
+Choose and unlock preset runners in the Coin Store. Selfie upload, AI portrait
+generation, and custom colour selection have been removed. Scores and character
+purchases are preserved.
 
 ## Build, check, deploy
 
@@ -95,9 +91,9 @@ The files under `api/` expose the existing game API as Vercel Functions; Vercel 
 - `src/chase.ts` — monster gap, smoothing and catch reveal timing.
 - `assets/source/` — organized source copies for Xbot, Leonard and the crawl monster.
 - `scripts/prepare-leonard.mjs`, `scripts/prepare-monster.mjs` — preparation commands using the shared model pipeline.
-- `src/main.ts` — menus, HUD, leaderboard, avatars, QR joining.
+- `src/main.ts` — menus, HUD, leaderboard, character store, QR joining.
 - `src/style.css` — responsive desktop/mobile layout.
-- `server/index.mjs` — HTTP server, run validation, optional AI avatar endpoint.
+- `server/index.mjs` — HTTP server, run validation, character store endpoints.
 - `server/score-store.mjs` — local SQLite or hosted Supabase scores and run sessions.
 - `api/`, `server/vercel-handler.mjs`, `vercel.json` — Vercel API entry points and deployment settings.
 - `supabase/` — shared database setup SQL and connection instructions.
@@ -141,7 +137,7 @@ Power-up assets are reserved for the next update.
 ### Top 30 and faster character switching
 
 Open `/leaderboard.html` for the live top 30, with one best run per normalized
-name. The game home shows the champion and links to the full standings.
+name. The game shows the top 10 beside the canvas on desktop and below the menus on phones. The full standings page shows the top 30.
 Existing Supabase projects run `supabase/leaderboard-top-30.sql` once.
 
 Store previews are static ~8–10 KB WebP renders, generated offline with
