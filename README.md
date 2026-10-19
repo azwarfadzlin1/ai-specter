@@ -172,3 +172,8 @@ Collect a labelled mushroom to restore one heart (maximum three), a star for a o
 Doubled coins count toward both score and the existing name-based store balance after a successful save. No Supabase migration is needed. The API keeps duration/distance checks and uses a doubled upper bound for valid coin totals. Short original synthesised cues cover collection, abilities, throws, destruction, protection breaking and expiry; mute/pause/end cancel them. Important effects briefly lower music volume.
 
 The supplied power-up GLBs live in `public/models/powerup`. `npm run prepare:powerups` makes the mystery block's mobile texture variant; runtime fallback shapes remain available if model downloads fail.
+
+
+The results screen includes a full-width **Go to Home** button after score saving. Returning home keeps the current name and purchased characters. The uploaded theme in `public/theme_background_sound` plays as one quiet loop across menus, gameplay and results after the first tap/key; mute and hidden-tab handling apply throughout. Pausing a run pauses the track, and resuming continues from its previous position.
+
+Character auras follow the same jump lift as the character rig, track lane changes, and compress into the slide posture. SWAT uses a faceted blue shield, James has cyan ghost rings and motes, and Ninja has a violet spiral while shuriken are active. Aura rendering does not alter collision protection or cooldowns.

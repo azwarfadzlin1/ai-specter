@@ -35,7 +35,7 @@ export const ABILITIES={
 export type PowerupKind='heart'|'shield'|'magnet'|'double';
 export const POWERUPS={heart:{name:'HEART',duration:0},shield:{name:'SHIELD',duration:12},magnet:{name:'MAGNET',duration:8},double:{name:'DOUBLE COINS',duration:8}} as const;
 export interface Pickup {id:number;lane:number;z:number;kind:PowerupKind}
-export interface Shot {id:number;lane:number;z:number}
+export interface Shot {id:number;lane:number;z:number;height?:number}
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
   route:RunMap; lastSafeLane:number; waveCount:number; elapsed: number; distance: number; coins: number; lives: number; lane: number;
@@ -145,7 +145,7 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
   state.pickups=state.pickups.filter(item=>item.z>0);
   if(state.throwsLeft>0){
     state.throwIn-=dt;
-    if(state.throwIn<=0){state.shots.push({id:state.nextId++,lane:state.lane,z:6});state.throwsLeft--;state.throwIn=.6;events.thrown=true;}
+    if(state.throwIn<=0){state.shots.push({id:state.nextId++,lane:state.lane,z:6,height:jumpHeight(state.jump)*1.55+(state.slide>0?.55:1)});state.throwsLeft--;state.throwIn=.6;events.thrown=true;}
   }
   for(const entity of state.entities)entity.z-=delta;
   for(const shot of state.shots){

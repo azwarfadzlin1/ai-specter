@@ -1,3 +1,4 @@
+import {RunnerAura} from './runner-aura.ts';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {POWERUPS,type PowerupKind,type RunState} from './rules.ts';
@@ -11,9 +12,9 @@ function label(text:string,color:string){
 /** Small pooled effects, independent of the scenery and character rigs. */
 export class PowerupScene{
   group=new THREE.Group();private templates=new Map<PowerupKind,THREE.Group>();private items=new Map<number,THREE.Group>();private shots:THREE.Mesh[]=[];
-  private bubble:THREE.Mesh;private ghost=false;
+  private aura=new RunnerAura();private ghost=false;
   constructor(){
-    this.bubble=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.ShaderMaterial({uniforms:{color:{value:new THREE.Color('#64e7ff')}},vertexShader:'varying vec3 n;varying vec3 v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=-p.xyz;gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 color;varying vec3 n;varying vec3 v;void main(){float edge=pow(1.-abs(dot(normalize(n),normalize(v))),2.);gl_FragColor=vec4(color,.025+edge*.55);}',transparent:true,depthWrite:false}));this.bubble.scale.set(.62,1.1,.62);this.group.add(this.bubble);
+    this.group.add(this.aura.group);
     const loader=new GLTFLoader(),loads=new Map<string,Promise<THREE.Group>>();
     for(const kind of Object.keys(POWERUPS) as PowerupKind[]){
       const group=new THREE.Group();const fallback=new THREE.Mesh(new THREE.OctahedronGeometry(.4),new THREE.MeshStandardMaterial({color:COLORS[kind],emissive:COLORS[kind],emissiveIntensity:.35}));group.add(fallback,label(POWERUPS[kind].name,COLORS[kind]));this.templates.set(kind,group);
@@ -45,15 +46,13 @@ export class PowerupScene{
       const model=object.children.find(c=>!(c instanceof THREE.Sprite));if(model)model.rotation.y=clock*1.6;
     }
     for(const [id,item] of this.items)if(!visible.has(id)){this.group.remove(item);this.items.delete(id);}
-    this.bubble.visible=state.ghost>0||state.shield>0||state.armour||state.effectFlash>0;
-    this.bubble.position.set((state.visualLane-1)*1.6,1,0);
-    (this.bubble.material as THREE.ShaderMaterial).uniforms.color.value.set(state.ghost>0?'#bd8aff':state.armour?'#79bdff':'#bcff54');
-    for(let i=0;i<this.shots.length;i++){const shot=state.shots[i],mesh=this.shots[i];mesh.visible=!!shot;if(shot){mesh.position.set((shot.lane-1)*1.6,1,-(shot.z-6)*.6);mesh.rotation.z=clock*30;}}
+    this.aura.render(state,clock,runner);
+    for(let i=0;i<this.shots.length;i++){const shot=state.shots[i],mesh=this.shots[i];mesh.visible=!!shot;if(shot){mesh.position.set((shot.lane-1)*1.6,shot.height??1,-(shot.z-6)*.6);mesh.rotation.z=clock*30;}}
     const ghost=active&&state.ghost>0;
     if(ghost!==this.ghost){this.ghost=ghost;runner.traverse(object=>{
       if(!(object instanceof THREE.Mesh))return;
       for(const mat of Array.isArray(object.material)?object.material:[object.material]){
-        if(ghost){mat.userData.beforeGhost={opacity:mat.opacity,transparent:mat.transparent};mat.transparent=true;mat.opacity=.32;}
+        if(ghost){mat.userData.beforeGhost={opacity:mat.opacity,transparent:mat.transparent};mat.transparent=true;mat.opacity=.42;}
         else if(mat.userData.beforeGhost){Object.assign(mat,mat.userData.beforeGhost);delete mat.userData.beforeGhost;}
         mat.needsUpdate=true;
       }

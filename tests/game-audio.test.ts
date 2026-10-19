@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {GameAudio,SOUND_ASSETS} from '../src/game-audio.ts';
+import {GameAudio,SOUND_ASSETS,THEME_VOLUME} from '../src/game-audio.ts';
 
 function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
   const sources:any[]=[],oscillators:any[]=[];
@@ -85,10 +85,10 @@ test('consecutive pickups keep their pitch streak beyond six coins; misses and g
 
 test('ending a run plays the end file once and a new run stops the previous end sound',async()=>{
   const {audio,sources}=fixture();await audio.unlock();audio.start();audio.finish();
-  assert.equal(sources[0].stopped,true);assert.equal(sources[1].loop,false);
+  assert.equal(sources[0].stopped,false,'theme continues on the results screen');assert.equal(sources[1].loop,false);
   audio.finish();assert.equal(sources.length,2);
-  audio.start();assert.equal(sources[1].stopped,true);assert.equal(sources[2].loop,true);
-  audio.pause();audio.finish();assert.equal(sources.at(-1).loop,false);
+  audio.start();assert.equal(sources[1].stopped,true);assert.equal(sources[0].loop,true);assert.equal(sources.length,2,'retry keeps the same theme source');
+  audio.pause();audio.finish();assert.equal(sources.at(-2).loop,false);assert.equal(sources.at(-1).loop,true,'menu theme resumes after ending a paused run');
 });
 
 
@@ -99,4 +99,17 @@ test('power-up cues respect mute, pause and run lifetime, and cancel all schedul
  const count=oscillators.length;audio.power('heart');assert.equal(oscillators.length,count);
  audio.resume();audio.power('shield');audio.setEnabled(false);assert.ok(oscillators.every(o=>o.stopped));
  audio.power('heart');assert.equal(oscillators.length,count+3);audio.setEnabled(true);audio.power('ability');audio.end();assert.ok(oscillators.every(o=>o.stopped));
+});
+
+
+test('quiet theme continues across menus, runs and results without duplicate loops; hidden tabs are silent',async()=>{
+ const {audio,context,sources}=fixture();audio.menu();await audio.unlock();
+ assert.equal(sources.length,1);assert.equal(sources[0].loop,true);assert.ok(THEME_VOLUME<=.15);
+ audio.menu();audio.start();audio.start();assert.equal(sources.length,1);
+ audio.finish();assert.equal(sources[0].stopped,false);assert.equal(sources.length,2);
+ audio.menu();assert.equal(sources.length,2);context.currentTime=10;audio.setVisible(false);assert.ok(sources.every(s=>s.stopped));
+ audio.setVisible(true);assert.equal(sources.at(-1).loop,true);assert.deepEqual(sources.at(-1).starts,[[0,10]]);
+ audio.setEnabled(false);assert.ok(sources.every(s=>s.stopped));const count=sources.length;
+ audio.menu();assert.equal(sources.length,count);audio.setEnabled(true);assert.equal(sources.length,count+1);
+ audio.start();audio.pause();audio.setVisible(false);audio.setVisible(true);assert.equal(sources.at(-1).stopped,true,'a paused run requires explicit resume');
 });

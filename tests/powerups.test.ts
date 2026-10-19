@@ -71,3 +71,10 @@ test('doubled collection stays within the score verification limit throughout ev
  }
  assert.ok(scoreFor(state.distance,state.coins)>scoreFor(state.distance,0));
 });
+
+
+test('shuriken launch from the runner height when jumping or sliding',()=>{
+ const jumping=run('ninja');jumping.jump=.5;activateAbility(jumping);stepRun(jumping,.05);
+ assert.ok((jumping.shots[0].height??0)>2.5);
+ const sliding=run('ninja');sliding.slide=.6;activateAbility(sliding);stepRun(sliding,.05);assert.equal(sliding.shots[0].height,.55);
+});

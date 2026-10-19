@@ -65,7 +65,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><small class="difficulty-label" id="difficulty">LV 1 · WARMUP</small><div class="speed-track"><i id="speed-fill"></i></div></div>
         <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-ability" id="setup-ability">Leonard · Second Wind: restore one heart, once per run. Space / ability button.</p><p class="powerup-guide">COLLECT: Mushroom ♥ heals · Star shields · Blue ? attracts coins · Gold ? doubles coins. Timed items refresh when collected again.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
-        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">SPEND YOUR COINS →</button><button class="button subtle setup-action" id="change-runner">Change runner</button></div></div>
+        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">SPEND YOUR COINS →</button><button class="button subtle setup-action" id="change-runner">Change runner</button><button type="button" class="button subtle setup-action" id="result-home">← GO TO HOME</button></div></div>
         <div class="powerup-hud" id="powerup-hud" aria-label="Active power-ups"></div><button type="button" id="ability" class="ability-button" aria-label="Use character ability"><strong id="ability-name">Second Wind</strong><span id="ability-status">SPACE · READY</span></button><div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
@@ -139,6 +139,7 @@ if(game.office)game.office.attract=!displayMode&&!matchMedia('(prefers-reduced-m
 $('#enter-game').onclick=()=>setScreen('maps');
 function backToArcade(){if(joining||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
 function openMapSelection(){if(joining||game.active||saving)return;if(finishing){toast('Save your run before changing maps.');return;}setScreen('maps');}
+$('#result-home').onclick=backToArcade;
 $('#setup-back').onclick=openMapSelection;$('#change-map').onclick=openMapSelection;
 $('#arcade-home').onclick=()=>screen==='setup'?openMapSelection():backToArcade();
 const hazardArtwork=new Map<string,string>();
@@ -186,7 +187,11 @@ void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityRea
 function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#sound').setAttribute('aria-label',soundOn?'Mute sound':'Enable sound');$('#sound').setAttribute('aria-pressed',String(soundOn));$('#pause-sound').textContent=soundOn?'Mute sound':'Enable sound'; }
 updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);};
 $('#pause-sound').onclick=()=>$('#sound').click();
-document.addEventListener('visibilitychange',()=>{if(document.hidden)gameAudio.pause();});
+document.addEventListener('visibilitychange',()=>gameAudio.setVisible(!document.hidden));
+// Browsers allow music after the first tap/key. Keep one quiet theme across menus and runs.
+gameAudio.menu();gameAudio.setVisible(!document.hidden);
+const unlockTheme=()=>{if(soundOn)void gameAudio.unlock();};
+document.addEventListener('pointerdown',unlockTheme,{once:true});document.addEventListener('keydown',unlockTheme,{once:true});
 async function api(path:string,input?:unknown) {
   const response=await fetch(path,{method:input?'POST':'GET',headers:input?{'Content-Type':'application/json'}:undefined,body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(12000)});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not connect. Please try again.');return result;
@@ -266,13 +271,13 @@ async function finishRun(state:RunState) {
   $('#result').hidden=false;tone(260,.2);await saveRun();
 }
 async function saveRun() {
-  if(!finishing||saving)return;saving=true;$('#save-status').textContent='Saving your run…';$('#retry-save').hidden=true;$<HTMLButtonElement>('#again').disabled=true;
+  if(!finishing||saving)return;saving=true;$('#save-status').textContent='Saving your run…';$('#retry-save').hidden=true;$<HTMLButtonElement>('#again').disabled=true;$<HTMLButtonElement>('#result-home').disabled=true;
   try {
     const saved=await api('/api/runs/finish',{token,duration:finishing.elapsed,distance:finishing.distance,coins:finishing.coins});
     best=saved.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
     $('#save-status').textContent=`Saved! Your personal best ranks #${saved.rank}.`;finishing=null;void refreshLeaderboard();
   }catch(error){$('#save-status').textContent=`Score not saved: ${error instanceof Error?error.message:'connection failed'}`;$('#retry-save').hidden=false;}
-  finally{saving=false;$<HTMLButtonElement>('#again').disabled=false;}
+  finally{saving=false;$<HTMLButtonElement>('#again').disabled=false;$<HTMLButtonElement>('#result-home').disabled=false;}
 }
 $('#retry-save').onclick=()=>void saveRun();
 $('#again').onclick=()=>{if(finishing){$('#save-status').textContent='Retry saving first, or choose Change runner to discard this unsaved run.';return;}$('#result').hidden=true;$('#welcome').hidden=false;void startRun();};

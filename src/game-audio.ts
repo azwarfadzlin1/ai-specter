@@ -1,10 +1,11 @@
 export const SOUND_ASSETS = {
-  music:'/models/sound/videoplayback.weba',
+  music:'/theme_background_sound/videoplayback%20(1).weba',
   coin:'/models/sound/subway-surfers-coin-collect.mp3',
   crash:'/models/sound/subway-surfers-crash.mp3',
   end:'/models/sound/endsound.weba'
 } as const;
 type Sound = keyof typeof SOUND_ASSETS;
+export const THEME_VOLUME=.13;
 const COIN_PITCH_STEPS=[0,2,4,5,7,9];
 
 /** A gesture-unlocked context also lets effects overlap without creating media elements. */
@@ -22,7 +23,8 @@ export class GameAudio {
   private startedAt=0;
   private coinStreak=0;
   private lastCoin=-Infinity;
-  private phase:'idle'|'running'|'paused'='idle';
+  private phase:'idle'|'menu'|'running'|'paused'='idle';
+  private visible=true;
   private enabled:boolean;
   private report:(message:string)=>void;
   private createContext:()=>AudioContext;
@@ -59,6 +61,8 @@ export class GameAudio {
     if(!enabled){this.pauseMusic();this.stopEffects();}
     else {void this.unlock();this.playMusic();}
   }
+  menu(){if(this.phase==='running'||this.phase==='paused')return;this.phase='menu';this.playMusic();}
+  setVisible(visible:boolean){this.visible=visible;if(!visible){this.pauseMusic();this.stopEffects();}else this.playMusic();}
   start(){this.stopEffects();this.resetCoinStreak();this.phase='running';this.playMusic();}
   coin(){
     if(!this.enabled||this.phase!=='running'||!this.context)return;
@@ -71,14 +75,14 @@ export class GameAudio {
   pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
   end(allowCrashTail=false){this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
-  finish(){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.effect('end',.65);}
+  finish(){if(this.phase!=='running'&&this.phase!=='paused')return;this.stopEffects(true);this.resetCoinStreak();this.phase='menu';this.effect('end',.65);this.playMusic();}
   /** Original short synthesised cues: no extra downloads or overlapping media players. */
   power(kind:string){
-    if(!this.enabled||this.phase!=='running'||!this.context||!this.master)return;
+    if(!this.enabled||!this.visible||this.phase!=='running'||!this.context||!this.master)return;
     const notes:Record<string,number[]>={heart:[523,659,784],shield:[392,587,784],magnet:[330,440,660],double:[660,880,1100],ability:[440,660,880],thrown:[1100,220],destroyed:[180,80],blocked:[300,100],expired:[440,330]};
     const frequencies=notes[kind];if(!frequencies)return;
     const now=this.context.currentTime;
-    this.musicGain?.gain.cancelScheduledValues(now);this.musicGain?.gain.setValueAtTime(.14,now);this.musicGain?.gain.linearRampToValueAtTime(.32,now+.55);
+    this.musicGain?.gain.cancelScheduledValues(now);this.musicGain?.gain.setValueAtTime(.06,now);this.musicGain?.gain.linearRampToValueAtTime(THEME_VOLUME,now+.55);
     frequencies.forEach((frequency,index)=>{
       const oscillator=this.context!.createOscillator(),gain=this.context!.createGain(),start=now+index*.07;
       oscillator.type=kind==='thrown'?'sawtooth':kind==='destroyed'||kind==='blocked'?'triangle':'sine';
@@ -91,9 +95,9 @@ export class GameAudio {
   private resetCoinStreak(){this.coinStreak=0;this.lastCoin=-Infinity;}
   private playMusic(){
     const buffer=this.buffers.get('music');
-    if(!this.enabled||this.phase!=='running'||this.music||!buffer||!this.context)return;
+    if(!this.enabled||!this.visible||(this.phase!=='running'&&this.phase!=='menu')||this.music||!buffer||!this.context)return;
     const source=this.context.createBufferSource(),gain=this.context.createGain();
-    source.buffer=buffer;source.loop=true;gain.gain.value=.32;
+    source.buffer=buffer;source.loop=true;gain.gain.value=THEME_VOLUME;
     source.connect(gain);gain.connect(this.master!);this.musicGain=gain;
     source.onended=()=>{source.disconnect();gain.disconnect();};
     this.startedAt=this.context.currentTime;this.music=source;
@@ -106,7 +110,7 @@ export class GameAudio {
   }
   private effect(name:Sound,volume:number,rate=1){
     const buffer=this.buffers.get(name);
-    if(!this.enabled||!buffer||!this.context)return;
+    if(!this.enabled||!this.visible||!buffer||!this.context)return;
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=volume;source.connect(gain);gain.connect(this.master!);
     this.voices.add(source);
