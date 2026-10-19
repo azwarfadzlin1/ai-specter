@@ -141,7 +141,7 @@ function selectRoute(route:RunMap){
 const mapPreviews=new Map<RunMap,string>();
 const loadingPreviews=new Set<RunMap>();
 const savedMap=storage.get('fraudrun:map');
-const mapCarousel=new MapCarousel($('#map-picker'),selectRoute,()=>setScreen('setup'));
+const mapCarousel=new MapCarousel($('#map-picker'),selectRoute,route=>{selectRoute(route);setScreen('setup');});
 const initialMap=RUN_MAPS.find(map=>map.id===savedMap)?.id||'office';
 mapCarousel.show(initialMap);
 async function loadMapPreview(route:RunMap,ready?:Promise<unknown>){

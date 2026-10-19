@@ -14,7 +14,7 @@ export class MapCarousel {
   private resizeObserver:ResizeObserver;
   private reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
   private onSelect:(route:RunMap)=>void;
-  constructor(root:HTMLElement,onSelect:(route:RunMap)=>void,onContinue:()=>void){
+  constructor(root:HTMLElement,onSelect:(route:RunMap)=>void,onContinue:(route:RunMap)=>void){
     this.root=root;this.onSelect=onSelect;
     root.classList.add('map-picker');root.setAttribute('aria-label','Choose your map');
     root.setAttribute('aria-roledescription','carousel');
@@ -37,7 +37,9 @@ export class MapCarousel {
     root.querySelector<HTMLButtonElement>('.map-prev')!.onclick=()=>this.select(this.index-1);
     root.querySelector<HTMLButtonElement>('.map-next')!.onclick=()=>this.select(this.index+1);
     root.querySelectorAll<HTMLButtonElement>('[data-map-dot]').forEach((dot,i)=>dot.onclick=()=>this.select(i));
-    root.querySelector<HTMLButtonElement>('.map-continue')!.onclick=onContinue;
+    root.querySelector<HTMLButtonElement>('.map-continue')!.onclick=()=>{
+      clearTimeout(this.scrollTimer);onContinue(this.route);
+    };
     this.viewport.addEventListener('keydown',event=>{
       const keys:Record<string,number>={ArrowLeft:this.index-1,ArrowRight:this.index+1,Home:0,End:RUN_MAPS.length-1};
       if(event.key in keys){event.preventDefault();this.select(keys[event.key]);}
@@ -45,6 +47,7 @@ export class MapCarousel {
     this.viewport.addEventListener('scroll',()=>{
       clearTimeout(this.scrollTimer);
       this.scrollTimer=setTimeout(()=>{
+        if(this.root.hidden||this.viewport.clientWidth===0)return;
         const centre=this.viewport.scrollLeft+this.viewport.clientWidth/2;
         const closest=this.cards.reduce((best,card,i)=>Math.abs(card.offsetLeft+card.offsetWidth/2-centre)<Math.abs(this.cards[best].offsetLeft+this.cards[best].offsetWidth/2-centre)?i:best,0);
         if(closest!==this.index)this.select(closest,false);

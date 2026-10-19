@@ -301,7 +301,7 @@ export class OfficeScene {
       this.renderer.setPixelRatio(1);this.renderer.setSize(640,400,false);
       this.render(freshRun(),0,false,true,'#c4ff59',0);
       this.camera.aspect=1.6;this.camera.fov=48;
-      this.camera.position.set(...(route==='office'?[1.8,2.7,6]:route==='outdoor'?[9,9,16]:[8,7,15]) as [number,number,number]);
+      this.camera.position.set(...(route==='office'?[1.8,2.7,6]:route==='outdoor'?[0,7,14]:[0,5,12]) as [number,number,number]);
       this.camera.up.set(0,1,0);this.camera.lookAt(0,route==='office'?1.5:1,-18);this.camera.updateProjectionMatrix();
       this.renderer.render(this.scene,this.camera);
       return this.renderer.domElement.toDataURL('image/webp',.86);

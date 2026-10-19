@@ -47,4 +47,5 @@ body[data-screen=setup] .game-topline{min-height:23px}
   .selected-map-chip{margin-bottom:12px}
 }
 @media(max-height:650px){.map-card-visual{height:120px}.map-picker-heading h2{font-size:26px}.map-card-copy p{display:none}.map-picker{padding-block:12px;gap:6px}.map-card-copy h3{font-size:23px}.map-carousel-viewport{padding-block:12px 14px}}
+@media(max-width:360px){.map-picker-heading h2{font-size:23px;letter-spacing:0}.map-picker-heading p{font-size:9px}.map-picker-footer .map-continue{font-size:15px;padding-inline:12px}.map-picker-footer{gap:5px}.map-card-copy{padding-block:10px 12px}}
 @media(prefers-reduced-motion:reduce){.map-card,.map-card-visual img{transition:none}.map-card.is-before,.map-card.is-after{transform:scale(.9)}}
