@@ -8,7 +8,8 @@ import { loadSuburbanEnvironment } from './suburban-scene.ts';
 import { createHeartModel } from './heart-model.ts';
 import { BLOCKER_ASSETS, prepareBlocker, modelThumbnail, type BlockerModel } from './blocker-models.ts';
 import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
-import { OBSTACLE_HEIGHTS, OBSTACLE_WIDTHS, jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
+import { OBSTACLE_HEIGHTS, OBSTACLE_WIDTHS, freshRun, jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
+import type {RunMap} from './map-carousel.ts';
 
 const SECTION_LENGTH = 8;
 const SECTION_COUNT = 15;
@@ -69,6 +70,7 @@ export class OfficeScene {
   readonly blockersReady: Promise<boolean>;
   readonly monsterReady: Promise<void>;
   readonly suburbanReady: Promise<boolean>;
+  readonly cityReady:Promise<void>;
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
@@ -154,7 +156,7 @@ export class OfficeScene {
 
     this.tryLoadCustomModel();
     this.monsterReady=this.loadMonster();
-    void this.loadCity();
+    this.cityReady=this.loadCity();
     this.suburbanReady=this.loadSuburban();
     this.blockersReady=this.loadBlockers();
 
@@ -288,6 +290,26 @@ export class OfficeScene {
     } catch (error) {
       canvas.dataset.runnerModel = 'fallback';
       console.error('Leonard could not be loaded; keeping the fallback runner.', error);
+    }
+  }
+
+  captureMapPreview(route:RunMap){
+    const saved={view:this.view,preview:this.preview,attract:this.attract,aspect:this.camera.aspect,fov:this.camera.fov,
+      position:this.camera.position.clone(),quaternion:this.camera.quaternion.clone(),pixelRatio:this.renderer.getPixelRatio(),size:this.renderer.getSize(new THREE.Vector2())};
+    try{
+      this.view=route;this.preview=true;this.attract=false;
+      this.renderer.setPixelRatio(1);this.renderer.setSize(640,400,false);
+      this.render(freshRun(),0,false,true,'#c4ff59',0);
+      this.camera.aspect=1.6;this.camera.fov=48;
+      this.camera.position.set(...(route==='office'?[1.8,2.7,6]:route==='outdoor'?[9,9,16]:[8,7,15]) as [number,number,number]);
+      this.camera.up.set(0,1,0);this.camera.lookAt(0,route==='office'?1.5:1,-18);this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene,this.camera);
+      return this.renderer.domElement.toDataURL('image/webp',.86);
+    }finally{
+      this.view=saved.view;this.preview=saved.preview;this.attract=saved.attract;
+      this.renderer.setPixelRatio(saved.pixelRatio);this.renderer.setSize(saved.size.x,saved.size.y,false);
+      this.camera.aspect=saved.aspect;this.camera.fov=saved.fov;this.camera.position.copy(saved.position);this.camera.quaternion.copy(saved.quaternion);this.camera.updateProjectionMatrix();
+      this.render(freshRun(),0,false,true,'#c4ff59',0);
     }
   }
 
