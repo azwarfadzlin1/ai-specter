@@ -1001,6 +1001,7 @@ export class OfficeScene {
 
       for (const [id, object] of this.objects)
         if (!visible.has(id)) {
+          if(active&&object.position.z<-.5)this.emitDust(object.position.x,.7,object.position.z,12,'#c4ff59',2);
           this.actors.remove(object);
           const pool = this.pool.get(object.userData.kind) || [];
           pool.push(object);

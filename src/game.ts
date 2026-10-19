@@ -53,7 +53,7 @@ export class RunnerGame {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !this.active) return;
       const key = e.key.toLowerCase();
       const action = ({ arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'jump', w: 'jump', arrowdown: 'slide', s: 'slide' } as const)[key as 'a'];
-      if(key===' '&&!e.repeat){e.preventDefault();this.useAbility();}
+      if(key===' '){e.preventDefault();if(!e.repeat)this.useAbility();}
       if (action) { e.preventDefault(); this.input(action); }
       if ((key === 'escape' || key === 'p') && !e.repeat) this.hooks.pause();
     });
