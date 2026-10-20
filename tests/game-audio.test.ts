@@ -93,10 +93,10 @@ test('ending a run stops its soundtrack, plays the end file once and retries sta
 test('power-up cues respect mute, pause and run lifetime, and cancel all scheduled voices',async()=>{
  const {audio,oscillators}=fixture();await audio.unlock();audio.power('heart');assert.equal(oscillators.length,0);
  audio.start();for(const kind of ['heart','shield','magnet','double','ability','thrown','destroyed','blocked','expired'])audio.power(kind);
- assert.equal(oscillators.length,23);audio.pause();assert.ok(oscillators.every(o=>o.stopped));
+ assert.equal(oscillators.length,6);audio.pause();assert.ok(oscillators.every(o=>o.stopped));
  const count=oscillators.length;audio.power('heart');assert.equal(oscillators.length,count);
  audio.resume();audio.power('shield');audio.setEnabled(false);assert.ok(oscillators.every(o=>o.stopped));
- audio.power('heart');assert.equal(oscillators.length,count+3);audio.setEnabled(true);audio.power('ability');audio.end();assert.ok(oscillators.every(o=>o.stopped));
+ audio.power('heart');assert.equal(oscillators.length,count);audio.setEnabled(true);audio.power('ability');audio.end();assert.ok(oscillators.every(o=>o.stopped));
 });
 
 
@@ -121,4 +121,22 @@ test('late music downloads respect the current screen rather than starting both 
  const {audio,sources}=fixture(true,async()=>{await pending;return new ArrayBuffer(1);});
  audio.menu();const loading=audio.unlock();audio.menu(false);audio.start();release();await loading;
  assert.equal(sources.filter(s=>s.loop).length,1);audio.finish();audio.menu(false);assert.equal(sources.filter(s=>s.loop&&!s.stopped).length,0);
+});
+
+
+test('uploaded healing, power-up and katana cues replace synthetic cues and respect run lifetime',async()=>{
+ const {audio,sources,oscillators}=fixture();await audio.unlock();audio.start();
+ audio.power('heart');const life=sources.at(-1).buffer;audio.power('ability','leonard');assert.equal(sources.at(-1).buffer,life);
+ audio.power('shield');const power=sources.at(-1).buffer;assert.notEqual(power,life);
+ for(const kind of ['magnet','double','ability']){audio.power(kind,'james');assert.equal(sources.at(-1).buffer,power);}
+ const count=sources.length;audio.power('ability','ninja');assert.equal(sources.length,count,'activation must not duplicate a throw sound');
+ for(let i=0;i<3;i++){audio.power('thrown','ninja');assert.deepEqual(sources.at(-1).starts,[[0,0,.8]]);}
+ assert.equal(sources.length,count+3);assert.notEqual(sources.at(-1).buffer,power);assert.equal(oscillators.length,0);
+ audio.pause();assert.ok(sources.every(s=>s.stopped));const paused=sources.length;audio.power('thrown','ninja');assert.equal(sources.length,paused);
+});
+test('final-hit ending waits for the capture animation and plays the end cue exactly once',async()=>{
+ const {audio,sources}=fixture();await audio.unlock();audio.start();audio.crash();audio.finish(true);
+ assert.equal(sources[0].stopped,true);assert.equal(sources[1].stopped,false);assert.equal(sources.length,2);
+ audio.completeCatch();assert.equal(sources.length,3);assert.equal(sources.at(-1).loop,false);audio.completeCatch();assert.equal(sources.length,3);
+ audio.start();assert.ok(sources.slice(0,3).every(s=>s.stopped));
 });

@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { advanceChase, chaseTarget, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from '../src/chase.ts';
+import { catchPose, advanceChase, chaseTarget, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from '../src/chase.ts';
 import { freshRun, stepRun } from '../src/rules.ts';
 import { ACTIVE_CHASER, MODEL_ASSETS } from '../src/model-config.ts';
 
@@ -55,4 +55,15 @@ test('prepared monster includes the supplied skin and a bound, in-place crawl cl
   const mixer=new THREE.AnimationMixer(scene);mixer.clipAction(animations[0]).play();mixer.update(0);
   const x=hips.position.x,z=hips.position.z;
   for(let frame=0;frame<120;frame++){mixer.update(1/60);assert.ok(Math.abs(hips.position.x-x)<.0001);assert.ok(Math.abs(hips.position.z-z)<.0001);}
+});
+
+
+test('capture stages fall first, lunge and bite, then consume before results; poses reset cleanly',()=>{
+ const start=catchPose(0),fall=catchPose(.3),lunge=catchPose(.9),bite=catchPose(1.2),end=catchPose(CATCH_REVEAL_MS/1000);
+ assert.equal(start.fall,0);assert.equal(start.runnerScale,1);assert.ok(Math.abs(start.runnerPitch)<1e-8);
+ assert.ok(fall.runnerPitch<0&&fall.runnerPitch>-1.45);assert.equal(fall.lunge,0);assert.equal(fall.consume,0);
+ assert.equal(lunge.fall,1);assert.equal(lunge.lunge,1);assert.equal(lunge.consume,0);assert.ok(bite.jaw>0);
+ assert.equal(end.consume,1);assert.equal(end.visible,false);assert.equal(end.jaw,0);assert.ok(end.runnerScale>0);
+ for(let t=0;t<3;t+=.016){const pose=catchPose(t);assert.ok(Object.values(pose).every(v=>typeof v==='boolean'||Number.isFinite(v)));assert.ok(pose.runnerScale>0&&pose.runnerScale<=1);}
+ assert.deepEqual(catchPose(-1),start);assert.deepEqual(catchPose(50),end);assert.deepEqual(catchPose(0),start);
 });

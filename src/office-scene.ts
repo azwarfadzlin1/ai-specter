@@ -13,7 +13,7 @@ import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
 import { loadSuburbanEnvironment } from './suburban-scene.ts';
 import { createHeartModel } from './heart-model.ts';
 import { BLOCKER_ASSETS, prepareBlocker, modelThumbnail, type BlockerModel } from './blocker-models.ts';
-import { advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
+import { catchPose, advanceChase, INITIAL_CHASE_GAP, CATCH_REVEAL_MS } from './chase.ts';
 import { OBSTACLE_HEIGHTS, OBSTACLE_WIDTHS, SLIDE_CLEARANCE, freshRun, jumpHeight, speedAt, type RunState, type ObstacleKind } from './rules.ts';
 import type {RunMap} from './map-carousel.ts';
 
@@ -110,6 +110,8 @@ export class OfficeScene {
   private monsterGap = INITIAL_CHASE_GAP;
   private monsterX = 0;
   private monsterCatchTime = 0;
+  private monsterJaw:THREE.Object3D|null=null;
+  private monsterJawRest=new THREE.Quaternion();
   private materialCache = new Map<string, THREE.MeshLambertMaterial>();
   private box = new THREE.BoxGeometry(1, 1, 1);
   private cylinder = new THREE.CylinderGeometry(1, 1, 1, 10);
@@ -391,6 +393,7 @@ export class OfficeScene {
       this.monsterMixer = new THREE.AnimationMixer(model);
       this.monsterCrawl = this.monsterMixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play();
       this.monsterMixer.update(0);
+      this.monsterJaw=model.getObjectByName('mixamorigJaw')||null;if(this.monsterJaw)this.monsterJawRest.copy(this.monsterJaw.quaternion);
       this.monster.add(model);
       this.monsterFallback.visible = false;
       canvas.dataset.chaserModel = 'crawl-monster';
@@ -957,7 +960,7 @@ export class OfficeScene {
       const actual = this.preview
         ? []
         : active || state.ended
-        ? state.entities
+        ? state.entities.filter(e=>!(state.ended&&state.lives<=0&&e.z<14))
         : [
             { id: -1, lane: 0, z: 30, kind: MAP_HAZARDS[this.view][0], checked: false },
             { id: -2, lane: 2, z: 54, kind: MAP_HAZARDS[this.view][1], checked: false },
@@ -1018,7 +1021,9 @@ export class OfficeScene {
         this.lastColor = color;
       }
 
-      const jumpVal = jumpHeight(state.jump);
+      const caught = state.ended && state.lives <= 0;
+      const capture=catchPose(caught?this.monsterCatchTime:0);
+      const jumpVal = jumpHeight(state.jump)*(caught?1-capture.fall:1);
       const isSlide = state.slide > 0;
       const laneDelta = state.lane - state.visualLane;
 
@@ -1029,10 +1034,11 @@ export class OfficeScene {
       if (this.customRunner) {
         const actions = this.customRunner.actions;
         let desired: RunnerAction = 'run';
-        if (isSlide && actions.slide) desired = 'slide';
+        if(caught&&actions.hit)desired='hit';
+        else if (isSlide && actions.slide) desired = 'slide';
         else if (state.jump > 0) desired = actions.flip ? 'flip' : 'jump';
         else if (this.hitAnimationRemaining > 0 && actions.hit) desired = 'hit';
-        updateRunnerAnimation(this.customRunner, desired, dt, moving, pace);
+        updateRunnerAnimation(this.customRunner, desired, dt, moving||(caught&&this.monsterCatchTime<.65), pace);
         this.customRunner.group.position.y = jumpVal * 1.55;
         this.customRunner.group.rotation.z = -laneDelta * 0.35;
         this.renderer.domElement.dataset.runnerAction = this.customRunner.currentAction;
@@ -1040,12 +1046,14 @@ export class OfficeScene {
 
       // Articulated runner animations
       this.animatePerson(this.runner, clock, pace, moving, jumpVal, isSlide, false, 0);
-      this.runner.group.position.set(runnerWorldX, 0, 0);
+      this.runner.group.position.set(runnerWorldX,caught?.08*capture.fall:0,caught?capture.runnerZ:0);
+      this.runner.group.rotation.x=caught?capture.runnerPitch:0;
+      this.runner.group.scale.setScalar(caught?capture.runnerScale:1);
 
       // Subway Surfers signature body banking into lane changes
       this.runner.body.rotation.z = -laneDelta * 0.38;
       this.runner.group.rotation.y = RUNNER_FORWARD_YAW + laneDelta * 0.28;
-      this.runner.group.visible = !this.preview && !(state.invincible > 0 && Math.floor(clock * 12) % 2 === 0);
+      this.runner.group.visible = !this.preview && (caught?capture.visible:!(state.invincible > 0 && Math.floor(clock * 12) % 2 === 0));
 
       this.powerups.render(state,clock,active&&!this.preview,this.runner.group);
 
@@ -1070,7 +1078,6 @@ export class OfficeScene {
 
       // Obstacle hits permanently shorten the gap for this run. The final hit
       // gets a short animated catch before the results overlay is shown.
-      const caught = state.ended && state.lives <= 0;
       const catchAnimating = caught && this.monsterCatchTime < CATCH_REVEAL_MS / 1000;
       const chaseMoving = !paused && (moving || catchAnimating);
       this.monster.visible = !this.preview && state.lives < 3;
@@ -1078,12 +1085,14 @@ export class OfficeScene {
         this.monsterGap = INITIAL_CHASE_GAP;
         this.monsterCatchTime = 0;
       } else if (chaseMoving) {
-        this.monsterGap = advanceChase(this.monsterGap, state.lives, dt);
+        this.monsterGap = caught?THREE.MathUtils.lerp(this.monsterGap,.55,(1-Math.exp(-12*dt))*capture.lunge):advanceChase(this.monsterGap, state.lives, dt);
         this.monsterX = THREE.MathUtils.lerp(this.monsterX, runnerWorldX, 1 - Math.exp(-10 * dt));
         if (caught) this.monsterCatchTime += dt;
       }
-      this.monster.position.set(this.monsterX, 0, this.monsterGap);
+      this.monster.position.set(this.monsterX,caught?capture.monsterLift:0,this.monsterGap-(caught?.45*capture.lunge:0));
+      this.monster.rotation.x=caught?capture.monsterPitch:0;
       this.monster.rotation.y = RUNNER_FORWARD_YAW;
+      if(this.monsterJaw)this.monsterJaw.quaternion.copy(this.monsterJawRest);
       if (chaseMoving && this.monster.visible) {
         this.monsterCrawl?.setEffectiveTimeScale(1 + (pace - 1) * .24 + (3 - state.lives) * .12);
         this.monsterMixer?.update(dt);
@@ -1091,19 +1100,21 @@ export class OfficeScene {
           if (leg.userData.crawlLeg) leg.rotation.x = Math.sin(clock * 14 + index * 2) * .25;
         });
       }
+      if(this.monsterJaw&&caught)this.monsterJaw.rotateX(capture.jaw);
+      this.renderer.domElement.dataset.catchPhase=caught?(capture.consume>0?'bite':capture.lunge>.1?'lunge':'fall'):'none';
       this.renderer.domElement.dataset.chaserGap = this.monsterGap.toFixed(2);
       this.renderer.domElement.dataset.chaserVisible = String(this.monster.visible);
 
       // Subway Surfers Dynamic Follow Camera with Speed FOV
       const bob = moving ? Math.sin(clock * 9) * 0.015 : 0;
-      const targetCamX = (state.visualLane - 1) * (LANE_WIDTH * 0.72) + (shake ? Math.sin(clock * 90) * shake * 0.15 : 0);
+      const targetCamX = (state.visualLane - 1) * (LANE_WIDTH * 0.72) + (caught?1.25*capture.lunge:0) + (shake ? Math.sin(clock * 90) * shake * 0.15 : 0);
       this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, 0.16);
 
-      const targetCamY = isSlide ? 2.5 + bob : 3.12 + jumpVal * 0.35 + bob;
+      const targetCamY = caught?3.12-.45*capture.lunge:isSlide ? 2.5 + bob : 3.12 + jumpVal * 0.35 + bob;
       this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetCamY, 0.18);
 
       const baseDistance = Math.max(7.2, 2.35 / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect));
-      this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, baseDistance, 0.1);
+      this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, baseDistance-(caught?.8*capture.lunge:0), 0.1);
 
       // Speed FOV scaling (gives peripheral rush as game accelerates)
       const targetFov = 59 + Math.min(pace - 1, 2.5) * 6.2;
@@ -1116,8 +1127,8 @@ export class OfficeScene {
 
       // LookAt target follows player's path
       const lookAtX = (state.visualLane - 1) * (LANE_WIDTH * 0.8);
-      const lookAtY = 1.35 + jumpVal * 0.15;
-      this.camera.lookAt(lookAtX, lookAtY, -14);
+      const lookAtY = caught?1.35-.65*capture.lunge:1.35 + jumpVal * 0.15;
+      this.camera.lookAt(lookAtX, lookAtY, caught?-14+13*capture.lunge:-14);
 
       if (this.preview) {
         this.camera.position.set(0.2, 2.4, 6);

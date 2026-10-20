@@ -1,3 +1,4 @@
+import {catchPose,CATCH_REVEAL_MS} from './chase.ts';
 import { activateAbility, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
@@ -18,6 +19,7 @@ export class RunnerGame {
   private last = 0;
   private frame = 0;
   private clock = 0;
+  private catchClock=0;
   private shake = 0;
   private milestone = 0;
   private touch: { x: number; y: number } | null = null;
@@ -70,7 +72,7 @@ export class RunnerGame {
     this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  start() { this.state = freshRun(this.route,this.character); this.active = true; this.paused = false; this.milestone = 1; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
+  start() { this.catchClock=0;this.state = freshRun(this.route,this.character); this.active = true; this.paused = false; this.milestone = 1; if(this.office){this.office.view=this.route;this.office.preview=false;this.office.resetRunnerAnimation();} this.hooks.update(this.state); }
   useAbility(){if(this.active&&!this.paused&&activateAbility(this.state)){this.hooks.event('ability');this.hooks.update(this.state);}}
   stop() { this.active = false; }
   input(action: 'left' | 'right' | 'jump' | 'slide') {
@@ -109,6 +111,7 @@ export class RunnerGame {
       this.hooks.update(this.state);
       if (this.state.ended) { this.active = false; this.hooks.end({ ...this.state }); }
     }
+    if(this.state.ended&&this.state.lives<=0&&!this.paused)this.catchClock=Math.min(CATCH_REVEAL_MS/1000,this.catchClock+dt);
     this.shake = Math.max(0, this.shake - dt);
     this.draw(); this.frame = requestAnimationFrame(time => this.loop(time));
   }
@@ -167,7 +170,7 @@ export class RunnerGame {
       this.round(p.x-5*p.s,p.y-100*p.s,10*p.s,100*p.s,2*p.s,'#2c2942');
       this.round(p.x-2*p.s,p.y-93*p.s,4*p.s,67*p.s,2*p.s,i%2 ? '#c4ff59' : '#ad82ff');
     }
-    const entities = this.active || this.state.ended ? this.state.entities : [
+    const entities = this.active || this.state.ended ? this.state.entities.filter(e=>!(this.state.ended&&this.state.lives<=0&&e.z<14)) : [
       { lane: 0,z: 38,kind:MAP_HAZARDS[this.route][0] }, {lane:2,z:72,kind:MAP_HAZARDS[this.route][2]}, {lane:1,z:55,kind:'coin'},
       {lane:1,z:68,kind:'coin'}, {lane:1,z:81,kind:'coin'}, {lane:0,z:112,kind:'guardrail'}
     ];
@@ -175,14 +178,17 @@ export class RunnerGame {
     const runner = this.project(this.state.visualLane,6);
     const running = this.active && !this.paused;
     const bob = running ? Math.sin(this.clock*18)*3 : Math.sin(this.clock*3)*2;
+    const caught=this.state.ended&&this.state.lives<=0,capture=catchPose(this.catchClock);
     c.save();
-    if (this.state.invincible > 0 && Math.floor(this.clock*12)%2) c.globalAlpha=.4;
+    if(caught){c.translate(runner.x,runner.y);c.rotate(capture.runnerPitch*.75);c.scale(capture.runnerScale,capture.runnerScale);c.translate(-runner.x,-runner.y);}
+    if(caught&&!capture.visible)c.globalAlpha=0;
+    else if (this.state.invincible > 0 && Math.floor(this.clock*12)%2) c.globalAlpha=.4;
     this.drawPerson(runner.x,runner.y+bob,Math.min(w/480,1.3),false,jumpHeight(this.state.jump),this.state.slide>0);
     c.restore();
     if(this.state.lives<3){
       const monsterX=w*.5+(runner.x-w*.5)*.65;
       const monsterScale=Math.min(w/480,1.3)*(.72+(3-this.state.lives)*.12);
-      this.drawCrawlMonster(monsterX,h*(.98-(3-this.state.lives)*.018)+bob*.5,monsterScale);
+      this.drawCrawlMonster(monsterX,caught?h*.94+(runner.y+12-h*.94)*capture.lunge:h*(.98-(3-this.state.lives)*.018)+bob*.5,monsterScale);
     }
     if(this.active){for(const item of this.state.pickups){const p=this.project(item.lane,item.z);c.fillStyle='#c4ff59';c.font=`bold ${Math.max(12,24*p.s)}px system-ui`;c.textAlign='center';c.fillText(({heart:'♥',shield:'★',magnet:'M',double:'2×'})[item.kind],p.x,p.y-24*p.s);}}
     const vignette = c.createLinearGradient(0,h*.8,0,h); vignette.addColorStop(0,'#080c1600'); vignette.addColorStop(1,'#080c16c0'); c.fillStyle=vignette;c.fillRect(0,h*.8,w,h*.2);

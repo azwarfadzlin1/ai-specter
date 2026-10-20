@@ -3,7 +3,10 @@ export const SOUND_ASSETS = {
   home:'/theme_background_sound/videoplayback%20(1).weba',
   coin:'/models/sound/subway-surfers-coin-collect.mp3',
   crash:'/models/sound/subway-surfers-crash.mp3',
-  end:'/models/sound/endsound.weba'
+  end:'/models/sound/endsound.weba',
+  powerup:'/models/sound/power-up.mp3',
+  life:'/models/sound/extra-life.mp3',
+  shuriken:'/models/sound/katana-schwing.mp3'
 } as const;
 type Sound = keyof typeof SOUND_ASSETS;
 export const THEME_VOLUME=.13;
@@ -22,6 +25,7 @@ export class GameAudio {
   private synthVoices=new Set<OscillatorNode>();
   private voices=new Set<AudioBufferSourceNode>();
   private crashVoices=new Set<AudioBufferSourceNode>();
+  private endPending=false;
   private offset=0;
   private startedAt=0;
   private coinStreak=0;
@@ -77,15 +81,19 @@ export class GameAudio {
   crash(){this.resetCoinStreak();if(this.phase==='running')this.effect('crash',.8);}
   pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
-  end(allowCrashTail=false){this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
-  finish(){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.effect('end',.65);}
-  /** Original short synthesised cues: no extra downloads or overlapping media players. */
-  power(kind:string){
+  end(allowCrashTail=false){this.endPending=false;this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
+  finish(deferEnd=false){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.endPending=deferEnd;if(!deferEnd)this.effect('end',.65);}
+  completeCatch(){if(!this.endPending)return;this.endPending=false;this.effect('end',.65);}
+  /** Uploaded character cues with short synthesised fallbacks and feedback. */
+  power(kind:string,character?:string){
     if(!this.enabled||!this.visible||this.phase!=='running'||!this.context||!this.master)return;
     const notes:Record<string,number[]>={heart:[523,659,784],shield:[392,587,784],magnet:[330,440,660],double:[660,880,1100],ability:[440,660,880],thrown:[1100,220],destroyed:[180,80],blocked:[300,100],expired:[440,330]};
     const frequencies=notes[kind];if(!frequencies)return;
     const now=this.context.currentTime;
     this.musicGain?.gain.cancelScheduledValues(now);this.musicGain?.gain.setValueAtTime(.14,now);this.musicGain?.gain.linearRampToValueAtTime(RUN_VOLUME,now+.55);
+    const supplied:Sound|null=kind==='thrown'?'shuriken':kind==='heart'||(kind==='ability'&&character==='leonard')?'life':['shield','magnet','double'].includes(kind)||(kind==='ability'&&character!=='ninja')?'powerup':null;
+    if(kind==='ability'&&character==='ninja')return; // Each actual throw has its own swish.
+    if(supplied&&this.buffers.has(supplied)){this.effect(supplied,supplied==='shuriken'?.32:supplied==='life'?.48:.42);return;}
     frequencies.forEach((frequency,index)=>{
       const oscillator=this.context!.createOscillator(),gain=this.context!.createGain(),start=now+index*.07;
       oscillator.type=kind==='thrown'?'sawtooth':kind==='destroyed'||kind==='blocked'?'triangle':'sine';
@@ -122,7 +130,7 @@ export class GameAudio {
     this.voices.add(source);
     if(name==='crash')this.crashVoices.add(source);
     source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();};
-    source.start();
+    if(name==='shuriken')source.start(0,0,Math.min(.8,buffer.duration));else source.start();
   }
   private stopEffects(allowCrashTail=false){for(const voice of this.synthVoices){try{voice.stop();}catch{}}this.synthVoices.clear();for(const voice of this.voices){if(allowCrashTail&&this.crashVoices.has(voice))continue;voice.stop();this.voices.delete(voice);}}
 }
