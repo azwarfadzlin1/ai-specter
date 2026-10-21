@@ -1,4 +1,5 @@
 const icons: Record<string,string> = {
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/>',
   refresh:'<path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 14-2l1 6M4 12l1 6a8 8 0 0 0 14-2"/>',
   camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3V7Z"/><circle cx="12" cy="13" r="4"/>', image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/>', medal:'<path d="m6 3 3 6m9-6-3 6M4 3h5l3 6 3-6h5"/><circle cx="12" cy="15" r="6"/><path d="m10 15 1.5 1.5L14 13"/>',
   home:'<path d="m3 10 9-7 9 7v10H3V10Zm6 10v-7h6v7"/>', store:'<path d="M4 9h16l-2-6H6L4 9Zm0 0v12h16V9M9 21v-7h6v7M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>', back:'<path d="M20 12H4m7-7-7 7 7 7"/>', magnet:'<path d="M5 3v9a7 7 0 0 0 14 0V3h-5v9a2 2 0 0 1-4 0V3H5Zm0 5h5m4 0h5"/>', heart:'<path d="M12 21 3 12a5.5 5.5 0 0 1 9-6 5.5 5.5 0 0 1 9 6l-9 9Z"/>', double:'<circle cx="12" cy="12" r="9"/><path d="M7 9c0-3 5-3 5 0 0 2-5 3-5 6h5m3-5 4 4m0-4-4 4"/>',

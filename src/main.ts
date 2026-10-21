@@ -1,4 +1,5 @@
 import {FriendPhotoPanel} from './friend-photo-panel.ts';
+import {createHowToPlay} from './how-to-play.ts';
 import {ACHIEVEMENTS,parseProgress,recordProgress,progressKey} from './achievements.ts';
 import {openPanel,syncPanels} from './panel-navigation.ts';
 import './powerups.css';
@@ -185,8 +186,8 @@ const mapCarousel=new MapCarousel($('#map-picker'),selectRoute,route=>{selectRou
 // One map/name/start screen. Reuse the existing validated form and handlers.
 const runPanel=document.createElement('div');runPanel.className='map-run-panel';
 runPanel.innerHTML='<div class="map-runner"><img id="map-avatar" src="/models/previews/leonard.webp" alt="Equipped runner"/><span id="map-runner-label">Leonard</span><button id="map-store" type="button" aria-label="Open Runner Store">'+icon('store')+' Runner Store</button></div>';
-$('#map-picker').append(runPanel);runPanel.append($('#start-form'),$('.run-help'));
-$('.run-help').append($('#setup-ability'),$('#setup-hazards'));$('#start-form').append($('#start-error'));
+$('#map-picker').append(runPanel);runPanel.append($('#start-form'));
+const guide=$('.run-help');guide.append($('#setup-ability'),$('#setup-hazards'));runPanel.append(createHowToPlay(guide));$('#start-form').append($('#start-error'));
 $('#nickname').setAttribute('aria-describedby','start-error');$('#start').innerHTML=`RUN ${icon('arrow')}`;
 const initialMap=RUN_MAPS.find(map=>map.id===savedMap)?.id||'office';
 mapCarousel.show(initialMap);

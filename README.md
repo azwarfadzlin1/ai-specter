@@ -207,3 +207,9 @@ Jump and slide durations shorten with speed and imported clips follow the same a
 
 
 The City Monster and Suburban Zombie now use a height of 1.75m each, while Infosec remains 2m. Racing uses the supplied police car, grounded at 0.8m tall. Honda Civic is a 1,000-coin Runner Store character with a once-per-run Pit Stop heal. Run supabase/honda-civic.sql for existing Supabase projects; purchases and scores are retained. Both car sources lack animation clips, so Civic uses procedural jump, banking and low drift/slide poses. Full vehicle source GLBs stay local; node scripts/prepare-vehicles.mjs builds mobile GLBs (police 1.28 MiB, Civic 669 KiB), and node scripts/prepare-vehicle-previews.mjs rebuilds the Civic store image. Photo obstacles now use a single box with the cropped photo on every face, retaining blocker width/height and device-only storage.
+
+## Instructions and event leaderboard display
+
+How to play opens the existing guide content in a separate dialog instead of expanding the sticky map/run form. A fixed Back/Close toolbar and Got it — back to maps action stay visible, with only the guide body scrolling. Closing with the action, Escape or browser Back preserves the selected map, runner name and form position.
+
+Open `/live.html` on the presentation screen, or choose Live Display on `/leaderboard.html`. It uses the existing shared leaderboard API: the top three remain visible while ranks 4–30 rotate in groups of nine every 12 seconds. Saved best scores refresh every five seconds; ongoing unsaved runs do not appear. A connection indicator, update time, manual refresh, full-screen control and game QR are included. On a failed fetch, the last valid scores remain visible and polling retries; returning to the tab refreshes immediately. No Supabase migration is required.
