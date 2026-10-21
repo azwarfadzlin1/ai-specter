@@ -104,7 +104,7 @@ test('home music is quiet and switches to the original run soundtrack without ov
  const {audio,context,sources}=fixture();audio.menu();await audio.unlock();
  assert.equal(SOUND_ASSETS.music,'/models/sound/videoplayback.weba');assert.match(SOUND_ASSETS.home,/theme_background_sound/);
  assert.equal(sources.length,1);const homeBuffer=sources[0].buffer;assert.equal(sources[0].loop,true);assert.ok(THEME_VOLUME<=.15);assert.equal(RUN_VOLUME,.32);
- audio.menu();assert.equal(sources.length,1);context.currentTime=10;audio.menu(false);assert.equal(sources[0].stopped,true,'maps/setup stop the home track');
+ audio.menu();context.currentTime=3;audio.menu();context.currentTime=6;audio.menu();assert.equal(sources.length,1,'home, maps and modal menus reuse one uninterrupted theme loop');context.currentTime=10;audio.menu(false);assert.equal(sources[0].stopped,true,'maps/setup stop the home track');
  audio.setEnabled(false);audio.setEnabled(true);assert.equal(sources.length,1,'sound toggle cannot play home music away from home');
  audio.start();assert.equal(sources.length,2);const runBuffer=sources[1].buffer;assert.notEqual(runBuffer,homeBuffer);assert.deepEqual(sources[1].starts,[[0,0]]);
  audio.start();assert.equal(sources.length,2);context.currentTime=22;audio.pause();assert.equal(sources[1].stopped,true);

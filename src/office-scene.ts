@@ -1,3 +1,4 @@
+import {FriendObstacles} from './friend-obstacle.ts';
 import {PowerupScene} from './powerup-scene.ts';
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import {characterAsset} from './character-assets.ts';
@@ -81,6 +82,8 @@ export class OfficeScene {
   private outdoor = new THREE.Group();
   private actors = new THREE.Group();
   private powerups=new PowerupScene();
+  private friends=new FriendObstacles();
+  setFriendPhoto(image:HTMLImageElement|null){this.friends.setPhoto(image);}
   readonly racingReady:Promise<boolean>;
   private racing=new THREE.Group();
   private racingChunks:THREE.InstancedMesh[]=[];
@@ -170,7 +173,7 @@ export class OfficeScene {
     this.coins.count = 0;
     this.coins.frustumCulled = false;
     this.actors.add(this.coins);
-    this.scene.add(this.powerups.group);
+    this.scene.add(this.powerups.group,this.friends.group);
 
     this.characterReady=this.setCharacter('leonard');
     this.monsterReady=this.loadMonster();
@@ -962,12 +965,13 @@ export class OfficeScene {
         : active || state.ended
         ? state.entities.filter(e=>!(state.ended&&state.lives<=0&&e.z<14))
         : [
-            { id: -1, lane: 0, z: 30, kind: MAP_HAZARDS[this.view][0], checked: false },
+            { id: -4, lane: 0, z: 30, kind: MAP_HAZARDS[this.view][0], checked: false },
             { id: -2, lane: 2, z: 54, kind: MAP_HAZARDS[this.view][1], checked: false },
             { id: -3, lane: 0, z: 72, kind: MAP_HAZARDS[this.view][2], checked: false },
             ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: 1, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
           ];
 
+      this.friends.group.visible=!this.preview;this.friends.render(actual);
       const visible = new Set<number>();
       let coinCount = 0;
       const runnerWorldX = (state.visualLane - 1) * LANE_WIDTH;
@@ -988,6 +992,7 @@ export class OfficeScene {
           continue;
         }
 
+        if(this.friends.replaces(entity))continue;
         visible.add(entity.id);
         let object = this.objects.get(entity.id);
         if(object&&object.userData.kind!==entity.kind){this.actors.remove(object);this.objects.delete(entity.id);object=undefined;}

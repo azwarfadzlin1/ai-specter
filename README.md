@@ -4,11 +4,11 @@ A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D o
 
 ## Fiuu office environment
 
-The responsive neon arcade screen uses the live 3D scene, rendered obstacle thumbnails and the shared leaderboard. Let's Run opens a swipeable map carousel before name entry, then gameplay starts directly after assets and the run session are ready. Phone gameplay has safe-area-aware score, coins, speed, 3D heart icons and an accessible pause button. The original light office interior is preserved; City and Suburban Area are the other playable routes.
+The responsive neon arcade uses a live 3D scene and shared leaderboard. Play opens one map/name/start screen. A mobile bottom bar opens Home, Store, Badges, Photo and Ranks. Runs begin once their models and server session are ready; audio downloads do not block starting. Phone gameplay has safe-area-aware score, coins, speed, 3D heart icons and an accessible pause button. The original light office interior is preserved; City and Suburban Area are the other playable routes.
 
 The active blocker GLBs are guardrail-section, space-mine and traffic-cone, plus the Fiuu coin. Obstacle bounds and jump clearance are tested together. Coins stay in their lanes and require physical contact. Coins spawn in lines of six. Consecutive pickups climb through six pitch levels and stay at the highest level until a missed coin, pause, hit or gap resets the streak. The soundtrack loops during play, crash audio follows hits, and endsound.weba plays once at the end of a run.
 
-Choose Fiuu HQ, City District or Suburban Area using the floating map cards. Swipe on a phone, click a card or arrow, or use the keyboard arrows. Each card shows a preview rendered from its actual 3D environment. Continue confirms the map before name entry; the selected map and Change button remain visible on that screen. The last map is remembered in this browser. All three routes use the same scoring and shared leaderboard.
+Choose Fiuu HQ, City District, Suburban Area or Racing Track using the floating map cards. Swipe on a phone, click a card or arrow, or use the keyboard arrows. Each card shows a preview rendered from its actual 3D environment. Enter your runner name and press Run on the same screen. The last map is remembered in this browser. All four routes use the same scoring and shared leaderboard.
 
 The office uses the reference's grey carpet tile pattern, white chairs, cream bench desks, orange drawer pedestals, glass partition and suspended strip lights. The entrance uses blue signage with green trim, glass double doors and black handles, plus the video's blue upper floors, red facade fins and blue walkway railing. Geometry and signage are stylized approximations, not measured architectural models or a supplied official vector logo. The aisle is widened for three-lane gameplay; the desks and chairs are scenery outside the collision lanes.
 
@@ -137,7 +137,7 @@ Power-up assets are reserved for the next update.
 ### Top 30 and faster character switching
 
 Open `/leaderboard.html` for the live top 30, with one best run per normalized
-name. The game shows the top 10 beside the canvas on desktop and below the menus on phones. The full standings page shows the top 30.
+name. The game shows the top 10 beside the canvas on desktop and top 3 on the phone home screen. Ranks opens the top 30 in a live in-app panel without interrupting menu music. The standalone standings page remains available.
 Existing Supabase projects run `supabase/leaderboard-top-30.sql` once.
 
 Store previews are static ~8–10 KB WebP renders, generated offline with
@@ -174,7 +174,7 @@ Doubled coins count toward both score and the existing name-based store balance 
 The supplied power-up GLBs live in `public/models/powerup`. `npm run prepare:powerups` makes the mystery block's mobile texture variant; runtime fallback shapes remain available if model downloads fail.
 
 
-The results screen includes a full-width **Go to Home** button after score saving. Returning home keeps the current name and purchased characters. The uploaded theme in `public/theme_background_sound` loops quietly only on the home screen after the first tap/key. Runs retain the original `/models/sound/videoplayback.weba` soundtrack. Map selection/setup are quiet, and results play the end cue. Returning Home restores the home theme; tracks never overlap. Mute and hidden-tab handling apply to both tracks. Pausing a run pauses the track, and resuming continues from its previous position.
+The results screen includes a full-width **Go to Home** button after score saving. Returning home keeps the current name and purchased characters. The uploaded theme in `public/theme_background_sound` loops quietly across Home, map selection, Store, achievements, photo settings and Ranks. Autoplay is attempted on load; browsers that require a gesture start on the first tap/key. Runs retain the original `/models/sound/videoplayback.weba` soundtrack. Results play the end cue and restore menu music. Returning Home restores the home theme; tracks never overlap. Mute and hidden-tab handling apply to both tracks. Pausing a run pauses the track, and resuming continues from its previous position.
 
 Character auras follow the same jump lift as the character rig, track lane changes, and compress into the slide posture. SWAT uses a faceted blue shield, James has cyan ghost rings and motes, and Ninja has a violet spiral while shuriken are active. Aura rendering does not alter collision protection or cooldowns.
 
@@ -187,3 +187,12 @@ Losing the final heart triggers a 2.2s cartoon capture: the runner falls, the mo
 Suburban Cheep Cheep and Bullet Bill models are rotated before their lane bounds are normalised so their faces point toward the approaching runner (+Z). Boo already faces +Z. Home buttons use explicit labels and high-contrast outlines. Store and phone-link dialogs have sticky toolbars with 48px Close controls; the store toolbar also has a Home button, so navigation remains reachable after scrolling through runners.
 
 Active magnet feedback uses cyan attraction waves and a floating magnet that follow the runner through jumps/slides, independently of shields/character abilities. Power-ups begin spawning after an 18-second warmup, then every 24–34 seconds (next clear wave); there is no guaranteed early magnet. Setup instructions are expandable, active effects use icon/timer badges, and menus share SVG navigation icons.
+
+
+## Mobile navigation, achievements and photo obstacles
+
+The phone uses full-screen panels with sticky Back/Close controls, large touch targets and browser Back support. Map/name entry uses the visual viewport so the Run action can stay above the keyboard. Store returns to its opener and has a sticky Done action. Failed score saves offer retry or an explicit leave-without-saving confirmation.
+
+Badges track six milestones from successfully saved runs, keyed by normalized name in this browser. Token retries do not count twice. Achievement progress is device-local and is not a Supabase reward/currency system.
+
+Photo opens a device-only photo picker/camera capture option. A centre-cropped 384px WebP is saved in browser storage, with an enable toggle and Remove control. It never leaves the device; no photo API, AI service, or database migration is used. Formats depend on the browser decoder (JPG/PNG/WebP recommended), with a 12 MB input limit. The 3D toy-style photo skin replaces selected existing jumpable obstacles on all maps, preserving each blocker's collision bounds. Coins and slide obstacles are never replaced. Removing/disabling the photo immediately restores original visuals. A 2D fallback also renders the photo skin.

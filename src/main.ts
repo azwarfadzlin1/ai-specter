@@ -1,3 +1,6 @@
+import {FriendPhotoPanel} from './friend-photo-panel.ts';
+import {ACHIEVEMENTS,parseProgress,recordProgress,progressKey} from './achievements.ts';
+import {openPanel,syncPanels} from './panel-navigation.ts';
 import './powerups.css';
 import './character-store.css';
 import {CharacterStore} from './character-store.ts';
@@ -11,6 +14,7 @@ import './arcade-menu.css';
 import './menu-polish.css';
 import './navigation-polish.css';
 import './ui-refinement.css';
+import './mobile-flow.css';
 import {MapCarousel,RUN_MAPS,type RunMap} from './map-carousel.ts';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
@@ -29,11 +33,13 @@ let config = { joinUrl:location.origin, public:false };
 let token = '', joining=false, finishing:RunState|null = null, saving=false;
 const bestKey = (name:string) => `fraudrun:best:${playerNameKey(name)}`;
 let best = Number(storage.get(bestKey(nickname))||0), lastScore=0;
+let homeProfile:StoreProfile|null=null;
 let audio:AudioContext|null=null;
 const gameAudio=new GameAudio(soundOn,message=>toast(message));
 const displayMode = new URLSearchParams(location.search).get('display') === 'leaderboard';
 let screen: 'landing' | 'maps' | 'setup' | 'playing' = 'landing';
 document.body.dataset.screen = displayMode ? 'display' : screen;
+history.replaceState({fiuuScreen:screen},'');
 
 document.querySelector('#app')!.innerHTML = `
   <header class="topbar">
@@ -52,13 +58,13 @@ document.querySelector('#app')!.innerHTML = `
     </section>
     <section class="game-section" aria-label="Fiuu Run game">
       <div class="game-topline"><button id="arcade-home" aria-label="Go to home">${icon('home')}<span>HOME</span></button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
-      <div class="game-frame">
+      <div class="home-profile"><img id="home-avatar" src="/models/previews/leonard.webp" alt="Equipped runner"/><div><strong id="home-name">Welcome, runner</strong><span id="home-runner">Leonard · Second Wind</span></div><span class="home-wallet">ƒ <b id="home-balance">—</b></span><button id="edit-runner" aria-label="Change runner name">${icon('user')}</button></div><div class="game-frame">
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FIUU <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
-        <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
+        <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">PLAY ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><small class="difficulty-label" id="difficulty">LV 1 · WARMUP</small><div class="speed-track"><i id="speed-fill"></i></div></div>
         <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>${icon('chevron')}</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>READY TO<br><em>RUN?</em></h2><p>Collect coins. Dodge obstacles. Three hits ends your run.</p><p class="setup-ability" id="setup-ability">Second Wind · Restore one heart, once per run.</p><details class="run-help"><summary>Controls & power-ups</summary><div class="help-controls">↔ Change lanes · ↑ Jump · ↓ Slide<br>Swipe on mobile · Arrows / WASD on desktop<br>Space / ability button: character skill</div><div class="powerup-legend">${[['heart','Heal'],['shield','Shield'],['magnet','Magnet'],['double','2× coins']].map(([key,label])=>`<span>${icon(key)}${label}</span>`).join('')}</div></details><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">${icon('store')} STORE</button><button type="button" class="button subtle setup-action" id="setup-back">${icon('back')} MAPS</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Paused.</h2><p>Ready when you are.</p><button class="button primary" id="resume">RESUME ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
-        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">RUN AGAIN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">${icon('store')} STORE</button><button class="button subtle setup-action" id="change-runner">${icon('user')} CHANGE RUNNER</button><button type="button" class="button subtle setup-action" id="result-home">${icon('home')} HOME</button></div></div>
+        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button subtle" id="leave-unsaved" hidden>Leave without saving</button><button class="button primary" id="again">RUN AGAIN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">${icon('store')} STORE</button><button class="button subtle setup-action" id="change-runner">${icon('back')} CHANGE MAP</button><button type="button" class="result-achievements" id="result-achievements" aria-label="View unlocked achievements" hidden></button><button type="button" class="button subtle setup-action" id="result-home">${icon('home')} HOME</button></div></div>
         <div class="powerup-hud" id="powerup-hud" aria-label="Active power-ups"></div><button type="button" id="ability" class="ability-button" aria-label="Use character ability"><strong id="ability-name">Second Wind</strong><span id="ability-status">SPACE · READY</span></button><div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
@@ -66,17 +72,22 @@ document.querySelector('#app')!.innerHTML = `
       <div class="touch-controls" aria-label="Game controls"><button data-action="left" aria-label="Move left">${icon('left')}</button><button data-action="jump" aria-label="Jump">${icon('up')}<span>JUMP</span></button><button data-action="slide" aria-label="Slide">${icon('down')}<span>SLIDE</span></button><button data-action="right" aria-label="Move right">${icon('right')}</button></div>
     </section>
     <aside class="side-panel"><nav class="mobile-arcade-nav" aria-label="Arcade shortcuts"><button type="button" id="store-mobile">${icon('store')} STORE</button><a href="/leaderboard.html">${icon('trophy')} TOP 30</a></nav>
-      <section class="leaderboard-card"><div class="panel-heading"><div><div class="eyebrow">THE ONES TO BEAT</div><h2>${icon('trophy')} Top 10 runners</h2></div><span class="live-label"><i></i> LIVE</span></div><div class="leaderboard-columns"><span>RANK / RUNNER</span><span>POINTS</span></div><ol id="leaderboard"></ol><p class="board-status" id="board-status" role="status">Connecting to the leaderboard…</p><div class="leaderboard-footer"><span id="player-count">0 runners</span><button id="refresh-board">${icon('refresh')} Refresh</button></div></section>
+      <section class="leaderboard-card"><div class="panel-heading"><div><div class="eyebrow">THE ONES TO BEAT</div><h2>${icon('trophy')} <span class="standings-title">Top runners</span></h2></div><span class="live-label"><i></i> LIVE</span></div><div class="leaderboard-columns"><span>RANK / RUNNER</span><span>POINTS</span></div><ol id="leaderboard"></ol><p class="board-status" id="board-status" role="status">Connecting to the leaderboard…</p><div class="leaderboard-footer"><span id="player-count">0 runners</span><button id="refresh-board">${icon('refresh')} Refresh</button></div></section>
       <button class="phone-card" id="join-card"><div class="qr-mini">${icon('qr')}</div><div><strong>Your phone. Your high score.</strong><p>Scan, run, compete.<br>No download needed.</p></div>${icon('arrow')}</button>
       <section class="obstacle-card"><h2>KNOW YOUR OBSTACLES</h2><div><span class="enemy amber-enemy">≋</span><p><strong>Guardrails</strong><span>Jump or change lanes</span></p></div><div><span class="enemy pink-enemy">✳</span><p><strong>Space mines</strong><span>Jump or go around</span></p></div><div><span class="enemy amber-enemy">▲</span><p><strong>Traffic cones</strong><span>Jump or dodge</span></p></div></section>
       <a class="display-link" href="/leaderboard.html">${icon('external')} View top 30 runners →</a>
     </aside>
   </main>
   <footer><span>BUILT FOR THE FIUUTURE.</span><span>FIUU DAY <i>✳</i> AI SPECTRE 2026</span><span>CREATE. PLAY. COMPETE.</span></footer>
+  <nav class="bottom-nav" aria-label="Main navigation"><button data-nav="home" aria-label="Home">${icon('home')}<span>Home</span></button><button data-nav="store" aria-label="Store">${icon('store')}<span>Store</span></button><button data-nav="awards" aria-label="Achievements">${icon('medal')}<span>Badges</span></button><button data-nav="photo" aria-label="Photo obstacle">${icon('camera')}<span>Photo</span></button><button data-nav="ranks" aria-label="Leaderboard">${icon('trophy')}<span>Ranks</span></button></nav>
+  <dialog class="flow-dialog" id="achievements-dialog"><div class="dialog-toolbar"><button class="panel-back" data-close aria-label="Back from achievements">${icon('back')} Back</button><strong>Achievements</strong><button class="panel-close" data-close aria-label="Close achievements">${icon('close')}</button></div><div class="panel-content"><h2>Your milestones.</h2><p id="achievement-player"></p><div class="achievement-list"></div><p class="privacy-note">Saved runs on this device. No coins are awarded for badges.</p></div></dialog>
+  <dialog class="flow-dialog" id="ranks-dialog"><div class="dialog-toolbar"><button class="panel-back" data-close aria-label="Back from leaderboard">${icon('back')} Back</button><strong>Leaderboard</strong><button class="panel-close" data-close aria-label="Close leaderboard">${icon('close')}</button></div><div class="panel-content"><h2>The top 30.</h2><p>One name. Your best run.</p><ol id="all-runners"></ol><p id="ranks-status" role="status">Loading…</p></div></dialog>
+  <div class="desktop-tools"><button id="open-achievements">${icon('medal')} Achievements</button><button id="open-photo">${icon('camera')} Photo obstacle</button></div>
   <dialog id="join-dialog"><div class="dialog-toolbar"><span>PLAY ON YOUR PHONE</span><button type="button" class="dialog-close" data-close aria-label="Close phone link">${icon('close')} CLOSE</button></div><h2>Play on your phone</h2><p id="join-description">Connect your phone to the same Wi-Fi as this computer, then scan.</p><canvas id="join-qr"></canvas><label for="join-url">GAME ADDRESS</label><input id="join-url" readonly/><button class="button primary" id="copy-url">COPY GAME LINK ${icon('qr')}</button></dialog>
 
 `;
 
+$('.arcade-nav').after($('.desktop-tools'));
 $('#nickname').setAttribute('value',nickname);
 let toastTimer:ReturnType<typeof setTimeout>;
 function toast(message:string) { $('#game-toast').textContent=message;$('#game-toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#game-toast').classList.remove('visible'),1600); }
@@ -104,11 +115,21 @@ const game = new RunnerGame($('#game'), {
 });
 $('#ability').onclick=()=>game.useAbility();
 game.color='#c4ff59';game.setPortrait(null);
-function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
+function syncHome(){
+ const name=cleanPlayerName($<HTMLInputElement>('#nickname').value),id=homeProfile?.equipped||game.character;
+ $('#home-name').textContent=name||'Welcome, runner';$('#home-runner').textContent=id[0].toUpperCase()+id.slice(1)+' · '+ABILITIES[id].name;
+ $('#home-balance').textContent=homeProfile?format(homeProfile.balance):'—';
+ for(const selector of ['#home-avatar','#map-avatar']){const image=document.querySelector<HTMLImageElement>(selector);if(image)image.src=`/models/previews/${id}.webp`;}
+ const label=document.querySelector('#map-runner-label');if(label)label.textContent=id[0].toUpperCase()+id.slice(1);
+}
+function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing',fromHistory=false) {
+  if(next==='setup')next='maps';
+  if(!fromHistory&&screen!==next)history.pushState({fiuuScreen:next},'');
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   screen=next;document.body.dataset.screen=displayMode?'display':next;
-  if(next!=='playing')gameAudio.menu(next==='landing');
-  $('.side-panel').setAttribute('aria-label','Top 10 runners');
+  if(next!=='playing')gameAudio.menu(!displayMode);
+  $('.side-panel').setAttribute('aria-label','Top runners');
+  syncHome();
   window.scrollTo({top:0,left:0,behavior:'instant'});
   if(next!=='playing'&&!game.active){
     game.state=freshRun();game.paused=false;game.office?.resetRunnerAnimation();
@@ -118,23 +139,23 @@ function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   if(game.office)game.office.attract=next==='landing'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(game.office&&next!=='playing'){game.office.preview=next==='maps';game.office.view=game.route;}
   $('#map-picker').hidden=next!=='maps';
-  $('#arcade-home').innerHTML=next==='setup'?`${icon('back')} MAPS`:`${icon('home')} HOME`;
-  $('#arcade-home').setAttribute('aria-label',next==='setup'?'Back to map selection':'Go to home');
+  $('#arcade-home').innerHTML=`${icon('back')} Back`;
+  $('#arcade-home').setAttribute('aria-label','Back to home');
   if(next==='maps'){
     $('#welcome').hidden=true;$('#result').hidden=true;mapCarousel.show(game.route);
     void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);void loadMapPreview('racing',game.office?.racingReady);
   }
-  if(next==='setup') { $('#welcome').hidden=false;$('#result').hidden=true; }
-  requestAnimationFrame(()=>{game.resize();if(next==='setup'&&window.innerWidth>700)$<HTMLInputElement>('#nickname').focus({preventScroll:true});});
-  void refreshLeaderboard();
+  requestAnimationFrame(()=>{game.resize();if(next==='maps'&&window.innerWidth>700)$<HTMLInputElement>('#nickname').focus({preventScroll:true});});
+  void refreshLeaderboard();if(next==='landing')void loadPersonalBest();
 }
 if(game.office)game.office.attract=!displayMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-$('#enter-game').onclick=()=>setScreen('maps');
+$('#enter-game').onclick=()=>setScreen('maps');$('#edit-runner').onclick=()=>setScreen('maps');
 function backToArcade(){if(joining||game.active||saving)return;if(finishing){toast('Save your run before returning to the arcade.');return;}$('#result').hidden=true;setScreen('landing');}
 function openMapSelection(){if(joining||game.active||saving)return;if(finishing){toast('Save your run before changing maps.');return;}setScreen('maps');}
 $('#result-home').onclick=backToArcade;
 $('#setup-back').onclick=openMapSelection;$('#change-map').onclick=openMapSelection;
-$('#arcade-home').onclick=()=>screen==='setup'?openMapSelection():backToArcade();
+$('#arcade-home').onclick=backToArcade;
+$('.brand').onclick=e=>{e.preventDefault();backToArcade();};
 const hazardArtwork=new Map<string,string>();
 function updateHazardGuide(route:RunMap){
   document.querySelectorAll<HTMLImageElement>('[data-model-art]').forEach(img=>{if(img.src)hazardArtwork.set(img.dataset.modelArt!,img.src);});
@@ -160,7 +181,13 @@ function selectRoute(route:RunMap){
 const mapPreviews=new Map<RunMap,string>();
 const loadingPreviews=new Set<RunMap>();
 const savedMap=storage.get('fraudrun:map');
-const mapCarousel=new MapCarousel($('#map-picker'),selectRoute,route=>{selectRoute(route);setScreen('setup');});
+const mapCarousel=new MapCarousel($('#map-picker'),selectRoute,route=>{selectRoute(route);void startRun();});
+// One map/name/start screen. Reuse the existing validated form and handlers.
+const runPanel=document.createElement('div');runPanel.className='map-run-panel';
+runPanel.innerHTML='<div class="map-runner"><img id="map-avatar" src="/models/previews/leonard.webp" alt="Equipped runner"/><span id="map-runner-label">Leonard</span><button id="map-store" type="button">'+icon('store')+' Change</button></div>';
+$('#map-picker').append(runPanel);runPanel.append($('#start-form'),$('.run-help'));
+$('.run-help').append($('#setup-ability'),$('#setup-hazards'));$('#start-form').append($('#start-error'));
+$('#nickname').setAttribute('aria-describedby','start-error');$('#start').innerHTML=`RUN ${icon('arrow')}`;
 const initialMap=RUN_MAPS.find(map=>map.id===savedMap)?.id||'office';
 mapCarousel.show(initialMap);
 async function loadMapPreview(route:RunMap,ready?:Promise<unknown>){
@@ -205,33 +232,34 @@ async function api(path:string,input?:unknown) {
 }
 async function applyCharacter(id:CharacterId){
   const ready=game.office?await game.office.setCharacter(id):true;
-  if(ready){game.character=id;const ability=ABILITIES[id];$('#setup-ability').textContent=`${ability.name} · ${ability.description}`;}
+  if(ready){game.character=id;const ability=ABILITIES[id];$('#setup-ability').textContent=`${ability.name} · ${ability.description}`;syncHome();}
   return ready;
 }
 const characterStore=new CharacterStore(api,name=>{
   nickname=cleanPlayerName(name);$<HTMLInputElement>('#nickname').value=nickname;storage.set('fraudrun:name',nickname);void loadPersonalBest();
-},applyCharacter,backToArcade);
+},applyCharacter);
+$('#store-dialog').addEventListener('close',()=>void loadPersonalBest());
 function openStore(){
   if(game.active||joining||saving)return;
   if(finishing){toast('Save this run before spending your coins.');return;}
   characterStore.open(cleanPlayerName($<HTMLInputElement>('#nickname').value)||nickname);
 }
-$('#store-mobile').onclick=openStore;$('#store-side').onclick=openStore;$('#store-top').onclick=openStore;$('#store-setup').onclick=openStore;$('#store-result').onclick=openStore;
+$('#map-store').onclick=openStore;$('#store-mobile').onclick=openStore;$('#store-side').onclick=openStore;$('#store-top').onclick=openStore;$('#store-setup').onclick=openStore;$('#store-result').onclick=openStore;
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 let bestLookup=0;
 async function loadPersonalBest() {
   const name=cleanPlayerName($<HTMLInputElement>('#nickname').value), lookup=++bestLookup;
   if(game.active||saving)return;
-  best=Number(storage.get(bestKey(name))||0);$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
+  homeProfile=null;syncHome();best=Number(storage.get(bestKey(name))||0);$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
   if(name.length<2||name.length>18)return;
   try {
-    const result=await api(`/api/player?name=${encodeURIComponent(name)}`);
+    const [result,profile]=await Promise.all([api(`/api/player?name=${encodeURIComponent(name)}`),api(`/api/store?name=${encodeURIComponent(name)}`)]);
     if(lookup!==bestLookup||game.active||saving||playerNameKey($<HTMLInputElement>('#nickname').value)!==playerNameKey(name))return;
-    best=result.best;storage.set(bestKey(name),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
+    homeProfile=profile;syncHome();void applyCharacter(profile.equipped);best=result.best;storage.set(bestKey(name),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
   } catch {} // Cached best remains visible while offline; starting a run fetches it again.
 }
 let bestTimer:ReturnType<typeof setTimeout>;
-$('#nickname').addEventListener('input',()=>{bestLookup++;clearTimeout(bestTimer);bestTimer=setTimeout(()=>void loadPersonalBest(),350);});
+$('#nickname').addEventListener('input',()=>{syncHome();bestLookup++;clearTimeout(bestTimer);bestTimer=setTimeout(()=>void loadPersonalBest(),350);});
 void loadPersonalBest();
 $('#start-form').addEventListener('submit',event=>{event.preventDefault();void startRun();});
 async function startRun() {
@@ -239,7 +267,7 @@ async function startRun() {
   bestLookup++;
   const input=$<HTMLInputElement>('#nickname');nickname=cleanPlayerName(input.value);
   if(nickname.length<2||nickname.length>18){$('#start-error').textContent='Choose a nickname with 2–18 characters.';return;}
-  joining=true;const audioReady=gameAudio.unlock();
+  joining=true;void gameAudio.unlock();
   storage.set('fraudrun:name',nickname);$('#start-error').textContent='';
   const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='JOINING THE CHASE…';
   try {
@@ -247,8 +275,8 @@ async function startRun() {
     if(game.route==='suburban'&&game.office&&!await game.office.suburbanReady)throw new Error('The suburban map could not load. Check your connection and try reloading.');
     if(game.route==='racing'&&game.office&&!await game.office.racingReady)throw new Error('The racing map could not load. Please reload and try again.');
     const collection:StoreProfile=await api(`/api/store?name=${encodeURIComponent(nickname)}`);
+    homeProfile=collection;syncHome();
     if(!await applyCharacter(collection.equipped))throw new Error('Your character could not load. Please check your connection and try again.');
-    await audioReady;
     const run=await api('/api/runs/start',{name:nickname});token=run.token;finishing=null;
     best=run.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
     setScreen('playing');$('#welcome').hidden=true;$('#result').hidden=true;
@@ -257,8 +285,8 @@ async function startRun() {
     [...$('#lives').children].forEach(life=>life.classList.remove('lost'));$('#lives').setAttribute('aria-label','3 lives remaining');
     game.canvas.focus({preventScroll:true});game.start();gameAudio.start();
     if(document.hidden)togglePause();
-  } catch(error) {$('#start-error').textContent=error instanceof Error?error.message:'Could not start the game.';}
-  finally{joining=false;button.disabled=false;button.innerHTML=`LET’S RUN ${icon('arrow')}`;}
+  } catch(error) {const message=error instanceof Error?error.message:'Could not start the game.';$('#start-error').textContent=message;if(screen==='playing')$('#save-status').textContent=message;}
+  finally{joining=false;button.disabled=false;$<HTMLButtonElement>('#again').disabled=false;button.innerHTML=`RUN ${icon('arrow')}`;}
 
 }
 function togglePause() {if(!game.active)return;game.paused=!game.paused;$('#ability').hidden=game.paused;$('#powerup-hud').hidden=game.paused;if(game.paused)gameAudio.pause();else gameAudio.resume();$('#pause-overlay').hidden=!game.paused;$('#pause').innerHTML=icon(game.paused?'play':'pause');$('#pause').setAttribute('aria-label',game.paused?'Resume game':'Pause game');}
@@ -268,33 +296,38 @@ async function finishRun(state:RunState) {
   gameAudio.finish(state.lives<=0);$('#ability').hidden=true;$('#powerup-hud').hidden=true;
   $('#pause').hidden=true;$('#pause-overlay').hidden=true;game.paused=false;finishing=state;
   lastScore=scoreFor(state.distance,state.coins);
-  $('#final-score').textContent=format(lastScore);$('#final-distance').textContent=`${format(state.distance)}m`;$('#final-coins').textContent=format(state.coins);$('#final-speed').textContent=`${(speedAt(state.elapsed)/18).toFixed(1)}×`;
+  $('#result-achievements').textContent='';$('#result-achievements').hidden=true;$('#final-score').textContent=format(lastScore);$('#final-distance').textContent=`${format(state.distance)}m`;$('#final-coins').textContent=format(state.coins);$('#final-speed').textContent=`${(speedAt(state.elapsed)/18).toFixed(1)}×`;
   $('#result-eyebrow').textContent=state.lives<=0?'THE MONSTER CAUGHT YOU':state.elapsed>=600?'DISTRICT LEGEND':'RUN COMPLETE';
   $('#result-title').textContent=lastScore>best?'A new personal best.':'What a run.';
   if(state.lives<=0){
     toast('CAUGHT BY THE CRAWL MONSTER');
     await wait(CATCH_REVEAL_MS);gameAudio.completeCatch();
   }
-  $('#result').hidden=false;if(state.lives>0)tone(260,.2);await saveRun();
+  $('#result').hidden=false;if(state.lives>0)tone(260,.2);await saveRun();gameAudio.menu();
 }
 async function saveRun() {
-  if(!finishing||saving)return;saving=true;$('#save-status').textContent='Saving your run…';$('#retry-save').hidden=true;$<HTMLButtonElement>('#again').disabled=true;$<HTMLButtonElement>('#result-home').disabled=true;
+  if(!finishing||saving)return;saving=true;$('#leave-unsaved').hidden=true;$('#save-status').textContent='Saving your run…';$('#retry-save').hidden=true;$<HTMLButtonElement>('#again').disabled=true;$<HTMLButtonElement>('#result-home').disabled=true;
   try {
     const saved=await api('/api/runs/finish',{token,duration:finishing.elapsed,distance:finishing.distance,coins:finishing.coins});
     best=saved.best;storage.set(bestKey(nickname),String(best));$('#personal-best').innerHTML=`${format(best)}<small>PTS</small>`;
-    $('#save-status').textContent=`Saved! Your personal best ranks #${saved.rank}.`;finishing=null;void refreshLeaderboard();
-  }catch(error){$('#save-status').textContent=`Score not saved: ${error instanceof Error?error.message:'connection failed'}`;$('#retry-save').hidden=false;}
+    const progress=recordProgress(parseProgress(storage.get(progressKey(nickname))),{token,coins:finishing.coins,distance:finishing.distance,score:lastScore,seconds:finishing.elapsed,route:finishing.route});
+    storage.set(progressKey(nickname),JSON.stringify(progress.progress));
+    $('#result-achievements').hidden=progress.unlocked.length===0;
+    $('#result-achievements').textContent=progress.unlocked.length?'New badge: '+progress.unlocked.map(id=>ACHIEVEMENTS.find(a=>a.id===id)!.name).join(' · '):'';
+    $('#save-status').textContent=`Saved · Personal best #${saved.rank}`;finishing=null;void refreshLeaderboard();
+  }catch(error){$('#save-status').textContent=`Score not saved: ${error instanceof Error?error.message:'connection failed'}`;$('#retry-save').hidden=false;$('#leave-unsaved').hidden=false;}
   finally{saving=false;$<HTMLButtonElement>('#again').disabled=false;$<HTMLButtonElement>('#result-home').disabled=false;}
 }
 $('#retry-save').onclick=()=>void saveRun();
-$('#again').onclick=()=>{if(finishing){$('#save-status').textContent='Retry saving first, or choose Change runner to discard this unsaved run.';return;}$('#result').hidden=true;$('#welcome').hidden=false;void startRun();};
-$('#change-runner').onclick=()=>{finishing=null;nickname='';$<HTMLInputElement>('#nickname').value='';storage.remove('fraudrun:name');setScreen('setup');void loadPersonalBest();};
+$('#leave-unsaved').onclick=()=>{if(saving)return;if(confirm('Leave without saving this run? Its score and coins will not be added.')){finishing=null;$('#result').hidden=true;setScreen('landing');}};
+$('#again').onclick=()=>{if(finishing){$('#save-status').textContent='Retry saving first, or choose Change runner to discard this unsaved run.';return;}void startRun();};
+$('#change-runner').onclick=()=>{if(finishing){$('#save-status').textContent='Save your run first, then change maps.';return;}setScreen('maps');};
 document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.addEventListener('pointerdown',e=>{e.preventDefault();game.input(button.dataset.action as 'left');}));
 let refreshing=false;
 async function refreshLeaderboard() {
   if(refreshing)return;refreshing=true;
   try {
-    const data=await api('/api/leaderboard');const list=$('#leaderboard');list.replaceChildren();
+    const data=await api('/api/leaderboard');if($<HTMLDialogElement>('#ranks-dialog').open)drawRankings(data);const list=$('#leaderboard');list.replaceChildren();
     data.entries.slice(0,displayMode?30:10).forEach((entry:{name:string;score:number},i:number)=>{
       const li=document.createElement('li');li.className=`leaderboard-row rank-${i+1}`;
       const rank=document.createElement('span');rank.className='rank-number';rank.textContent=String(i+1).padStart(2,'0');
@@ -317,9 +350,44 @@ async function openJoin() {
   const url=config.public?config.joinUrl:['localhost','127.0.0.1'].includes(location.hostname)?config.joinUrl:location.origin;
   $<HTMLInputElement>('#join-url').value=url;
   $('#join-description').textContent=config.public?'Open your camera and scan to join the chase.':'Connect your phone to the same Wi-Fi as this computer, then scan.';
-  $<HTMLDialogElement>('#join-dialog').showModal();$('#join-dialog').scrollTop=0;await QRCode.toCanvas($<HTMLCanvasElement>('#join-qr'),url,{width:220,margin:2,color:{dark:'#121622',light:'#ffffff'}});
+  openPanel($<HTMLDialogElement>('#join-dialog'));$('#join-dialog').scrollTop=0;await QRCode.toCanvas($<HTMLCanvasElement>('#join-qr'),url,{width:220,margin:2,color:{dark:'#121622',light:'#ffffff'}});
 }
 $('#join-top').onclick=()=>void openJoin();$('#join-card').onclick=()=>void openJoin();
 $('#copy-url').onclick=async()=>{const input=$<HTMLInputElement>('#join-url');try{await navigator.clipboard.writeText(input.value);$('#copy-url').textContent='LINK COPIED';}catch{input.focus();input.select();$('#copy-url').textContent='SELECTED — COPY THE LINK';}setTimeout(()=>$('#copy-url').innerHTML=`COPY GAME LINK ${icon('qr')}`,2500);};
 
 if(displayMode)game.stop();
+
+const friendPhotos=new FriendPhotoPanel(image=>game.setFriendPhoto(image));
+function openAchievements(){
+ if(game.active||joining||saving)return;
+ const name=cleanPlayerName($<HTMLInputElement>('#nickname').value),progress=parseProgress(storage.get(progressKey(name)));
+ $('#achievement-player').textContent=name||'Enter your name on the map screen to track progress.';
+ $('.achievement-list').innerHTML=ACHIEVEMENTS.map(a=>{const value=Math.min(a.goal,Math.floor(a.value(progress))),done=value>=a.goal;return `<article class="achievement ${done?'unlocked':''}"><span class="achievement-icon">${icon(done?'check':'medal')}</span><div><h3>${a.name}</h3><p>${a.description}</p><progress value="${value}" max="${a.goal}" aria-label="${a.name}"></progress><small>${done?'Unlocked':value.toLocaleString()+' / '+a.goal.toLocaleString()}</small></div></article>`;}).join('');
+ openPanel($<HTMLDialogElement>('#achievements-dialog'));
+}
+function drawRankings(data:{entries:{name:string;score:number}[];players:number}){
+ const list=$('#all-runners');list.replaceChildren();data.entries.slice(0,30).forEach((entry,i)=>{const li=document.createElement('li');li.className='full-rank';const rank=document.createElement('span');rank.textContent=String(i+1).padStart(2,'0');const name=document.createElement('strong');name.textContent=entry.name;const points=document.createElement('b');points.textContent=format(entry.score);li.append(rank,name,points);list.append(li);});$('#ranks-status').textContent=data.entries.length?'Live · Best score per runner · '+format(data.players)+' runners':'No runs yet.';
+}
+async function openRankings(){
+ if(game.active||joining||saving)return;openPanel($<HTMLDialogElement>('#ranks-dialog'));
+ try{drawRankings(await api('/api/leaderboard'));}catch{$('#ranks-status').textContent='Could not load scores. Close and reopen to retry.';}
+}
+const openPhoto=()=>{if(!game.active&&!joining&&!saving)friendPhotos.open();};
+$('#result-achievements').onclick=openAchievements;$('#open-achievements').onclick=openAchievements;$('#open-photo').onclick=openPhoto;
+document.querySelectorAll<HTMLAnchorElement>('a[href="/leaderboard.html"]').forEach(link=>link.onclick=e=>{e.preventDefault();void openRankings();});
+document.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach(button=>button.onclick=()=>{({home:backToArcade,store:openStore,awards:openAchievements,photo:openPhoto,ranks:()=>void openRankings()} as Record<string,()=>void>)[button.dataset.nav!]();});
+window.addEventListener('popstate',event=>{
+ if(game.active){if(!game.paused)togglePause();else if(confirm('End this run and view your results?'))$('#quit').click();history.pushState({fiuuScreen:'playing'},'');return;}
+ if(saving||finishing){history.pushState({fiuuScreen:screen},'');toast('Save your run before leaving.');return;}
+ syncPanels(event.state?.fiuuPanel);
+ let next=event.state?.fiuuScreen||'landing';if(next==='playing'&&screen!=='playing')next='maps';if(next!==screen)setScreen(next,true);
+});
+syncHome();
+function updateMenuViewport(){
+ const viewport=window.visualViewport,height=viewport?.height||innerHeight;
+ document.documentElement.style.setProperty('--menu-height',height+'px');
+ const typing=document.activeElement instanceof HTMLInputElement&&document.activeElement.type!=='file';
+ document.body.classList.toggle('keyboard-open',typing&&height<innerHeight*.78);
+}
+window.visualViewport?.addEventListener('resize',updateMenuViewport);window.addEventListener('resize',updateMenuViewport);
+document.addEventListener('focusin',updateMenuViewport);document.addEventListener('focusout',()=>requestAnimationFrame(updateMenuViewport));updateMenuViewport();

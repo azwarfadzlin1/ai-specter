@@ -1,3 +1,4 @@
+import {friendSlot} from './friend-obstacle.ts';
 import {catchPose,CATCH_REVEAL_MS} from './chase.ts';
 import { activateAbility, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
@@ -14,6 +15,8 @@ export class RunnerGame {
   paused = false;
   color = '#c4ff59';
   portrait: HTMLImageElement | null = null;
+  friendPhoto:HTMLImageElement|null=null;
+  setFriendPhoto(image:HTMLImageElement|null){this.friendPhoto=image;this.office?.setFriendPhoto(image);}
   width = 480;
   height = 680;
   private last = 0;
@@ -174,7 +177,7 @@ export class RunnerGame {
       { lane: 0,z: 38,kind:MAP_HAZARDS[this.route][0] }, {lane:2,z:72,kind:MAP_HAZARDS[this.route][2]}, {lane:1,z:55,kind:'coin'},
       {lane:1,z:68,kind:'coin'}, {lane:1,z:81,kind:'coin'}, {lane:0,z:112,kind:'guardrail'}
     ];
-    for (const e of [...entities].sort((a,b)=>b.z-a.z)) this.drawEntity(e.lane,e.z,e.kind);
+    for (const e of [...entities].sort((a,b)=>b.z-a.z)) this.drawEntity(e.lane,e.z,e.kind,'id' in e?Number(e.id):0);
     const runner = this.project(this.state.visualLane,6);
     const running = this.active && !this.paused;
     const bob = running ? Math.sin(this.clock*18)*3 : Math.sin(this.clock*3)*2;
@@ -195,11 +198,12 @@ export class RunnerGame {
     if (this.shake) { c.fillStyle=`rgba(255,78,104,${this.shake*.4})`;c.fillRect(0,0,w,h); }
     c.restore();
   }
-  private drawEntity(lane: number,z: number,kind: string) {
+  private drawEntity(lane: number,z: number,kind: string,id=0) {
     const {x,y,s}=this.project(lane,z), c=this.ctx, k=s*Math.min(this.width/480,1.3);
     c.save();c.translate(x,y);c.scale(k,k);if(kind!=='coin')c.scale(1.4,1.4);
     c.fillStyle='#00000040';c.beginPath();c.ellipse(0,3,28,8,0,0,Math.PI*2);c.fill();
-    if (kind==='coin') {
+    if(this.friendPhoto&&friendSlot({id,kind:kind as import('./rules.ts').ObstacleKind})){this.round(-28,-43,56,43,7,'#9575e9');c.drawImage(this.friendPhoto,-18,-43,36,36);c.fillStyle='#c4ff59';c.fillRect(-25,-7,50,7);}
+    else if (kind==='coin') {
       c.translate(0,-25+Math.sin(this.clock*5+z)*3);c.shadowColor='#d5ff70';c.shadowBlur=15;
       c.fillStyle='#d4ff68';c.beginPath();c.ellipse(0,0,12,16,0,0,Math.PI*2);c.fill();c.shadowBlur=0;
       c.strokeStyle='#6e922a';c.lineWidth=2;c.beginPath();c.ellipse(0,0,8,12,0,0,Math.PI*2);c.stroke();
