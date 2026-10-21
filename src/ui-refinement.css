@@ -1,0 +1,64 @@
+/* One visual language for actions, with readable touch targets and quieter secondary copy. */
+button,a,input,summary{-webkit-tap-highlight-color:transparent}
+button:not(:disabled),summary{touch-action:manipulation}
+.button svg,.dialog-toolbar svg,#arcade-home svg,.mobile-arcade-nav svg,.map-arrow svg,.effect-chip svg{width:21px;height:21px;flex:0 0 21px;vertical-align:middle}
+.button,#arcade-home,.mobile-arcade-nav>*{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.button:disabled{opacity:.55;cursor:wait}
+#arcade-home{display:inline-flex;align-items:center;gap:8px}
+.dialog-toolbar .dialog-close,.dialog-toolbar .dialog-home{border-width:1px;background:#202c41;color:#eef4ff}
+.dialog-toolbar .dialog-home{color:#d6ff88;border-color:#a5cc58}
+.dialog-toolbar .dialog-close{border-color:#8899b4}
+.dialog-toolbar .dialog-close:hover{background:#35415a}
+.selected-map-chip b svg{width:22px;height:22px}.selected-map-chip span{min-width:0}.selected-map-chip strong{overflow-wrap:anywhere}
+.run-help{border:1px solid #697a984d;border-radius:10px;text-align:left;margin:14px 0;color:#bdcbe0;background:#111b2b80}
+.run-help summary{padding:13px 15px;cursor:pointer;font-size:13px;font-weight:700;color:#e5edfa;min-height:46px}
+.run-help summary:focus-visible{outline:3px solid #bda0ff;outline-offset:2px}
+.help-controls{padding:0 15px 12px;font-size:12px;line-height:1.9}
+.powerup-legend{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 15px 15px}
+.powerup-legend>span{display:flex;align-items:center;gap:8px;font-size:12px}.powerup-legend svg{width:20px;height:20px;color:#a6edff}
+#welcome h2{font-size:clamp(38px,5vw,62px);line-height:1;margin:14px 0}
+#welcome .game-badge,#welcome>.welcome-card>.eyebrow{display:none}
+#welcome .welcome-card>p:not(.setup-ability):not(.setup-hazards){font-size:14px;line-height:1.5;margin:12px 0}
+.setup-ability{font-size:12px!important;line-height:1.5!important;padding:10px 12px!important;text-align:left}
+.setup-hazards{font-size:12px!important;line-height:1.6!important;padding:12px 0!important;margin:12px 0!important}
+#nickname,#store-name{min-height:52px;font-size:16px}
+#start,#again,#resume{min-height:56px}
+body[data-screen=playing] .powerup-hud:not(:empty):not([hidden]){display:flex;justify-content:center;gap:7px;flex-wrap:wrap;background:none;padding:0;bottom:20px;pointer-events:none}
+.effect-chip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 11px;border:1px solid #8cafcc;border-radius:12px;background:#152337f0;box-shadow:0 3px 12px #0004;color:#f2f7ff;font-size:12px;text-shadow:none}
+.effect-chip>span{font-variant-numeric:tabular-nums;color:#d1def0;min-width:20px}.effect-chip svg{width:19px;height:19px;flex-basis:19px;color:#bdff64}
+.effect-magnet{border-color:#49dfff}.effect-magnet svg{color:#49dfff}.effect-double svg{color:#ffd771}
+body[data-screen=playing] .ability-button:not([hidden]){border-width:1px;box-shadow:0 3px 16px #0005}
+.mobile-arcade-nav>*{gap:8px}
+#store-dialog>p:first-of-type{font-size:14px;margin:8px 0 20px;color:#c4cede}
+.store-character h3{margin:8px 0}.store-character .store-ability{min-height:56px}
+.store-name-form .button{white-space:nowrap}
+.map-picker-heading h2{font-size:clamp(25px,4vw,44px)}.map-picker-heading{padding-bottom:12px}
+.map-arrow{display:flex;align-items:center;justify-content:center;min-width:46px;min-height:46px}
+.map-card-copy p{display:none}.map-card-copy small{font-size:9px;letter-spacing:.07em}
+.map-card-copy h3{font-size:clamp(24px,3vw,34px)}
+.board-status:empty{display:none}.intro-description,.mission-card,.intro .event-tag{display:none}
+#join-dialog{max-width:480px}#join-dialog h2{font-size:32px}#join-dialog>p{font-size:14px;line-height:1.6}
+@media(max-width:700px){
+ .top-actions{gap:7px}.top-actions .icon-button,.top-actions .top-ranks{min-width:44px;min-height:44px}
+ .top-actions #store-top{min-width:46px;padding:10px}.top-actions #store-top span{display:none}
+ .welcome-card{padding:20px!important}#welcome h2{font-size:40px;margin:14px 0}
+ .run-help{margin:12px 0}.setup-hazards{font-size:11px!important}
+ #setup-back,#store-setup,#change-runner,#result-home,#store-result{min-height:50px;font-size:13px;margin-top:10px}
+ .effect-chip{font-size:11px;padding:7px 9px;min-height:34px;gap:5px}
+ body[data-screen=playing] .powerup-hud:not(:empty):not([hidden]){bottom:14px;left:8px;right:8px;gap:5px}
+ .mobile-arcade-nav svg{width:22px;height:22px}
+ .map-picker-heading h2{font-size:28px}.map-continue{min-height:52px}
+}
+@media(prefers-reduced-motion:reduce){button,a{transition:none!important}}
+
+body[data-screen=setup] :is(.hud,.speed-hud,.chase-hud){display:none!important}
+.store-name-form .button{min-height:48px}
+#refresh-board{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}#refresh-board svg{width:17px;height:17px}
+
+.overlay>.welcome-card{width:100%;max-width:min(440px,100%)}@media(max-width:700px){.overlay>.welcome-card{max-width:min(360px,100%)}}
+/* Focus the pause/results screen on its actions instead of frozen gameplay labels. */
+.game-frame:has(#result:not([hidden]),#pause-overlay:not([hidden])) :is(.hud,.speed-hud,.chase-hud,.mobile-game-brand){visibility:hidden}
+body[data-screen=playing] .game-frame::after,body[data-screen=playing] .game-frame::before{content:none!important}
+#pause-overlay .eyebrow,#pause-overlay .welcome-card>p{display:none}
+.result-card #save-status{font-size:12px;line-height:1.5}
+.button:disabled{cursor:not-allowed}

@@ -50,7 +50,7 @@ test('shuriken fires three shots, destroys only obstacles in the shot lane and p
 });
 test('power-up spawning leaves obstacles unchanged and places items ahead of a clear coin lane',()=>{
  const seen=new Set<string>();for(const r of [.01,.25,.5,.9]){
-  const state=run();state.spawnIn=0;state.pickupIn=0;state.pickupsSinceMagnet=0;stepRun(state,.01,()=>r);
+  const state=run();state.lives=2;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>r);
   assert.equal(state.pickups.length,1);const item=state.pickups[0];seen.add(item.kind);
   assert.ok(state.entities.some(e=>e.kind==='coin'&&e.lane===item.lane&&Math.abs(e.z-item.z-10)<.001));
   assert.ok(!state.entities.some(e=>e.kind!=='coin'&&e.lane===item.lane&&Math.abs(e.z-item.z)<8));
@@ -80,12 +80,15 @@ test('shuriken launch from the runner height when jumping or sliding',()=>{
 });
 
 
-test('magnet appears early in every run and never disappears from the pickup rotation',()=>{
- const state=freshRun();state.invincible=999;let firstTime=0;
- for(let i=0;i<1000;i++){stepRun(state,.05,()=>.01);if(state.pickups.length){firstTime=state.elapsed;break;}}
- assert.ok(firstTime>0&&firstTime<4,'first magnet should be visible in the opening seconds');assert.equal(state.pickups[0].kind,'magnet');
- const sequence=['magnet'];
- for(let i=0;i<12;i++){state.spawnIn=0;state.pickupIn=0;const id=state.nextId;stepRun(state,.01,()=>.01);sequence.push(state.pickups.find(p=>p.id>=id)!.kind);}
- let gap=0;for(const kind of sequence){gap=kind==='magnet'?0:gap+1;assert.ok(gap<=3,'at most three other pickups can appear between magnets');}
- assert.equal(freshRun().pickupsSinceMagnet,3);
+test('power-ups give an opening warmup and stay spaced apart throughout a long run',()=>{
+ const state=freshRun();state.invincible=999;const times:number[]=[];let lastId=-1;
+ for(let i=0;i<6000;i++){stepRun(state,.05,()=>.5);const newest=state.pickups.at(-1);if(newest&&newest.id!==lastId){times.push(state.elapsed);lastId=newest.id;}}
+ assert.ok(times.length>=7&&times.length<=12);assert.ok(times[0]>=18&&times[0]<22);
+ for(let i=1;i<times.length;i++)assert.ok(times[i]-times[i-1]>=24&&times[i]-times[i-1]<37);
+ assert.equal(freshRun().pickupIn,18);
+});
+
+test('healing pickups only enter the rotation when health is missing',()=>{
+ const state=run();state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.01);assert.notEqual(state.pickups[0].kind,'heart');
+ state.pickups=[];state.lives=2;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.01);assert.equal(state.pickups[0].kind,'heart');
 });

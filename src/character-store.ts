@@ -1,3 +1,4 @@
+import {icon} from './ui-icons.ts';
 import {ABILITIES} from './rules.ts';
 import {CHARACTERS,type CharacterId,type StoreProfile} from './character-catalog.ts';
 import {characterAsset} from './character-assets.ts';
@@ -9,13 +10,13 @@ export class CharacterStore {
   private loadedName='';
   constructor(private request:(path:string,input?:unknown)=>Promise<any>,private onName:(name:string)=>void,private onEquip:(id:CharacterId)=>Promise<boolean>,private onHome:()=>void=()=>{}){
     this.dialog=document.createElement('dialog');this.dialog.id='store-dialog';
-    this.dialog.innerHTML=`<div class="dialog-toolbar"><span>RUNNER STORE</span><div class="dialog-toolbar-actions"><button type="button" class="dialog-home" aria-label="Go to home">⌂ HOME</button><button type="button" class="dialog-close" aria-label="Close character store"><span aria-hidden="true">×</span> CLOSE</button></div></div>
-      <div class="eyebrow">RUN. COLLECT. UNLOCK.</div><h2>THE RUNNER STORE</h2>
-      <p>Spend the coins from your saved runs. Each runner has a special ability. Pick your play style.</p>
-      <form class="store-name-form"><label for="store-name">YOUR RUNNER NAME</label><input id="store-name" minlength="2" maxlength="18" required autocomplete="nickname" placeholder="Enter your runner name"/><button class="button subtle small" type="submit">LOAD RUNNER →</button></form>
+    this.dialog.innerHTML=`<div class="dialog-toolbar"><span>RUNNER STORE</span><div class="dialog-toolbar-actions"><button type="button" class="dialog-home" aria-label="Go to home">${icon('home')} HOME</button><button type="button" class="dialog-close" aria-label="Close character store">${icon('close')} CLOSE</button></div></div>
+      <h2>RUNNER STORE</h2>
+      <p>Collect coins. Unlock your next runner.</p>
+      <form class="store-name-form"><label for="store-name">YOUR RUNNER NAME</label><input id="store-name" minlength="2" maxlength="18" required autocomplete="nickname" placeholder="Enter your runner name"/><button class="button subtle small" type="submit">LOAD ${icon('arrow')}</button></form>
       <div class="store-wallet"><span>YOUR COINS <strong data-balance>—</strong></span><span data-store-runner>Enter your name to load your collection.</span></div>
-      <div class="store-grid">${CHARACTERS.map(c=>`<article class="store-character" data-character="${c.id}"><div class="store-model"><img src="/models/previews/${c.id}.webp" alt="${c.name} 3D character" width="192" height="192" loading="lazy"/></div><small>${c.tag}</small><h3>${c.name}</h3><p class="store-ability">${ABILITIES[c.id].name} · ${ABILITIES[c.id].description}</p><p>${c.price?c.price.toLocaleString()+' COINS':'FREE · YOUR FIRST RUNNER'}</p><button type="button" class="button subtle small" data-buy="${c.id}" disabled>LOAD YOUR RUNNER</button></article>`).join('')}</div>
-      <p class="store-status" role="status" aria-live="polite"></p><p class="dialog-note">Use the same name on your phone or laptop to keep your coins and characters. Coins are added after a run saves successfully.</p>`;
+      <div class="store-grid">${CHARACTERS.map(c=>`<article class="store-character" data-character="${c.id}"><div class="store-model"><img src="/models/previews/${c.id}.webp" alt="${c.name} 3D character" width="192" height="192" loading="lazy"/></div><small>${c.tag}</small><h3>${c.name}</h3><p class="store-ability">${ABILITIES[c.id].name} · ${ABILITIES[c.id].description}</p><p>${c.price?c.price.toLocaleString()+' COINS':'FREE'}</p><button type="button" class="button subtle small" data-buy="${c.id}" disabled>LOAD YOUR RUNNER</button></article>`).join('')}</div>
+      <p class="store-status" role="status" aria-live="polite"></p><p class="dialog-note">Same name, same collection. Coins are credited after each saved run.</p>`;
     document.body.append(this.dialog);this.name=this.dialog.querySelector('input')!;
     this.dialog.querySelector<HTMLButtonElement>('.dialog-close')!.onclick=()=>this.dialog.close();
     this.dialog.querySelector<HTMLButtonElement>('.dialog-home')!.onclick=()=>{this.dialog.close();this.onHome();};
@@ -51,7 +52,7 @@ export class CharacterStore {
   private async load(){
     if(this.busy||!this.name.reportValidity())return;this.busy=true;this.profile=null;this.draw();this.status('Loading your coins and collection…');
     const name=this.name.value.trim();
-    try{this.profile=await this.request(`/api/store?name=${encodeURIComponent(name)}`);this.loadedName=name;this.onName(name);this.status('Select a runner below to unlock or equip.');void characterAsset(this.profile!.equipped).catch(()=>{});}
+    try{this.profile=await this.request(`/api/store?name=${encodeURIComponent(name)}`);this.loadedName=name;this.onName(name);this.status('');void characterAsset(this.profile!.equipped).catch(()=>{});}
     catch(e){this.status((e as Error).message);}finally{this.busy=false;this.draw();}
   }
   private async purchase(id:CharacterId){

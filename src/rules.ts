@@ -41,7 +41,7 @@ export interface RunState {
   route:RunMap; lastSafeLane:number; waveCount:number; elapsed: number; distance: number; coins: number; lives: number; lane: number;
   visualLane: number; jump: number; slide: number; invincible: number;
   character:RunnerCharacter; cooldown:number; abilityUsed:boolean; ghost:number; armour:boolean;
-  shield:number; magnet:number; double:number; pickups:Pickup[]; pickupIn:number; pickupsSinceMagnet:number;
+  shield:number; magnet:number; double:number; pickups:Pickup[]; pickupIn:number;
   shots:Shot[]; throwsLeft:number; throwIn:number; effectFlash:number;
   entities: Entity[]; spawnIn: number; nextId: number; ended: boolean;
 }
@@ -54,7 +54,7 @@ export function distanceAt(seconds: number) {
 export function scoreFor(distance: number, coins: number) { return Math.floor(distance * 2) + coins * 50; }
 export function freshRun(route:RunMap='office',character:RunnerCharacter='leonard'): RunState {
   return { route, lastSafeLane:1, waveCount:0, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
-    character,cooldown:0,abilityUsed:false,ghost:0,armour:character==='swat',shield:0,magnet:0,double:0,pickups:[],pickupIn:3,pickupsSinceMagnet:3,shots:[],throwsLeft:0,throwIn:0,effectFlash:0,
+    character,cooldown:0,abilityUsed:false,ghost:0,armour:character==='swat',shield:0,magnet:0,double:0,pickups:[],pickupIn:18,shots:[],throwsLeft:0,throwIn:0,effectFlash:0,
     jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
@@ -130,10 +130,9 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
       const coin=wave.find(e=>e.kind==='coin');
       if(coin){
         const r=Math.max(0,Math.min(.999,random()));
-        const kind:PowerupKind=state.pickupsSinceMagnet>=3?'magnet':r<(state.elapsed<150?.14:.06)?'heart':r<.4?'shield':r<.7?'magnet':'double';
-        state.pickupsSinceMagnet=kind==='magnet'?0:state.pickupsSinceMagnet+1;
+        const kind:PowerupKind=r<(state.lives<3?.2:0)?'heart':r<.4?'shield':r<.7?'magnet':'double';
         state.pickups.push({id:state.nextId++,lane:coin.lane,z:coin.z-10,kind});
-        state.pickupIn=14+random()*8;
+        state.pickupIn=24+random()*10;
       }
     }
   }

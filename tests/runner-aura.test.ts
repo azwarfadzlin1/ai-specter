@@ -19,3 +19,12 @@ test('aura hides after protection or shuriken expires and remains visible for a 
  state.shield=0;state.character='ninja';state.shots=[{id:1,lane:1,z:20}];aura.render(state,0,runner);assert.equal(aura.group.visible,true);
  state.shots=[];aura.render(state,0,runner);assert.equal(aura.group.visible,false);assert.equal(auraPose(state).height,1.02);
 });
+
+test('magnet effect follows jumping and sliding, survives overlapping protection and hides on expiry',()=>{
+ const state=freshRun(),aura=new RunnerAura(),runner=new THREE.Group();runner.position.set(1.6,0,2);
+ state.magnet=8;
+ for(const jump of [0,.7,.45,0]){state.jump=jump;aura.render(state,1,runner);assert.equal(aura.group.visible,true);assert.equal(aura.magnetEffect.visible,true);assert.equal(aura.group.position.y,auraPose(state).height);}
+ state.slide=.5;state.shield=12;aura.render(state,2,runner);assert.equal(aura.magnetEffect.visible,true);assert.equal(aura.group.scale.y,.57);
+ state.magnet=0;aura.render(state,3,runner);assert.equal(aura.magnetEffect.visible,false);assert.equal(aura.group.visible,true);
+ state.shield=0;aura.render(state,4,runner);assert.equal(aura.group.visible,false);
+});

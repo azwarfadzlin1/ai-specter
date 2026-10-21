@@ -10,6 +10,7 @@ import './map-carousel.css';
 import './arcade-menu.css';
 import './menu-polish.css';
 import './navigation-polish.css';
+import './ui-refinement.css';
 import {MapCarousel,RUN_MAPS,type RunMap} from './map-carousel.ts';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
@@ -18,16 +19,7 @@ import { CATCH_REVEAL_MS } from './chase.ts';
 import { ABILITIES, POWERUPS, freshRun, difficultyAt, scoreFor, speedAt, type RunState } from './rules.ts';
 import { cleanPlayerName, playerNameKey } from './player-name.ts';
 
-const icons: Record<string,string> = {
-  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', trophy:'<path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 2v7m-4 0h8"/>',
-  bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7l0-7Z"/>', sound:'<path d="m11 4-6 5H2v6h3l6 5V4Zm5 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
-  mute:'<path d="m11 4-6 5H2v6h3l6 5V4Zm5 5 6 6m0-6-6 6"/>', qr:'<path d="M3 3h7v7H3V3Zm11 0h7v7h-7V3ZM3 14h7v7H3v-7Zm11 0h3v3h4v4h-7v-7Zm7 0v1"/>',
-  pause:'<path d="M8 5v14M16 5v14"/>', play:'<path d="m8 4 12 8-12 8V4Z"/>', close:'<path d="m6 6 12 12M6 18 18 6"/>',
-  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>', shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/>',
-  chevron:'<path d="m9 5 7 7-7 7"/>', up:'<path d="m6 14 6-6 6 6"/>', down:'<path d="m6 10 6 6 6-6"/>', left:'<path d="m14 6-6 6 6 6"/>', right:'<path d="m10 6 6 6-6 6"/>',
-  spark:'<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7ZM20 2v4m-2-2h4"/>', external:'<path d="M14 3h7v7m0-7L10 14M10 3H3v18h18v-7"/>', check:'<path d="m5 12 4 4L19 6"/>'
-};
-const icon = (name:string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.bolt}</svg>`;
+import {icon} from './ui-icons.ts';
 const $ = <T extends HTMLElement = HTMLElement>(selector:string) => document.querySelector<T>(selector)!;
 const format = (n:number) => Math.floor(n).toLocaleString('en-US');
 const storage = { get(key:string) { try { return localStorage.getItem(key); } catch { return null; } }, set(key:string,value:string) { try { localStorage.setItem(key,value); } catch {} }, remove(key:string) { try { localStorage.removeItem(key); } catch {} } };
@@ -46,42 +38,42 @@ document.body.dataset.screen = displayMode ? 'display' : screen;
 document.querySelector('#app')!.innerHTML = `
   <header class="topbar">
     <a class="brand" href="/" aria-label="Fiuu Fraud Run home"><span class="wordmark">fiuu<span>•</span></span><span class="brand-divider"></span><span class="brand-event">AI SPECTRE<span>FIUU DAY / 2026</span></span></a>
-    <div class="top-actions"><button class="button subtle small store-open" id="store-top">STORE</button><span class="event-pill"><i></i> THE CHASE IS ON</span><a class="icon-button top-ranks" href="/leaderboard.html" aria-label="Top 30 leaderboard" title="Top 30 leaderboard">${icon('trophy')}</a><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top" aria-label="Play on your phone">${icon('qr')}<span>Play on your phone</span></button></div>
+    <div class="top-actions"><button class="button subtle small store-open" id="store-top" aria-label="Open runner store" title="Runner store">${icon('store')}<span>STORE</span></button><span class="event-pill"><i></i> THE CHASE IS ON</span><a class="icon-button top-ranks" href="/leaderboard.html" aria-label="Top 30 leaderboard" title="Top 30 leaderboard">${icon('trophy')}</a><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top" aria-label="Play on your phone">${icon('qr')}<span>Play on your phone</span></button></div>
   </header>
   <main class="layout ${displayMode?'display-mode':''}">
     <section class="intro">
       <div class="eyebrow"><span class="tiny-line"></span> THE AI SPECTRE ARCADE</div>
       <h1>FRAUD<br><span>RUN</span><span class="title-period">.</span></h1>
-      <nav class="arcade-nav" aria-label="Arcade menu"><button type="button" id="store-side" class="arcade-menu-card"><span class="menu-symbol">${icon('user')}</span><span><strong>COIN STORE</strong><small>UNLOCK & EQUIP RUNNERS</small></span><b>↗</b></button><a href="/leaderboard.html" class="arcade-menu-card"><span class="menu-symbol">${icon('trophy')}</span><span><strong>LEADERBOARD</strong><small>SEE THE TOP 30 RUNNERS</small></span><b>↗</b></a></nav><div class="keyboard-guide"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>↔ ARROWS</span></div><p>SWIPE TO PLAY ON MOBILE</p></div><p class="intro-description">Your office. A whole new chase.<br>Run through Fiuu HQ. Dodge the chaos.<br>Make your way to the top.</p>
+      <nav class="arcade-nav" aria-label="Arcade menu"><button type="button" id="store-side" class="arcade-menu-card"><span class="menu-symbol">${icon('store')}</span><span><strong>COIN STORE</strong><small>CHARACTERS</small></span><b>↗</b></button><a href="/leaderboard.html" class="arcade-menu-card"><span class="menu-symbol">${icon('trophy')}</span><span><strong>LEADERBOARD</strong><small>TOP 30</small></span><b>↗</b></a></nav><div class="keyboard-guide"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>↔ ARROWS</span></div><p>SWIPE TO PLAY ON MOBILE</p></div><p class="intro-description">Your office. A whole new chase.<br>Run through Fiuu HQ. Dodge the chaos.<br>Make your way to the top.</p>
       <div class="event-tag">22 OCT 2026 <span>/</span> FIUU DAY</div>
       <div class="mission-card"><div class="mission-icon">${icon('bolt')}</div><div><strong>It only gets faster.</strong><p>The longer you survive, the faster the city moves. How long can you last?</p></div></div>
       <div class="how-to"><h2>YOUR SURVIVAL GUIDE</h2><div><span class="guide-key">↔</span><p><strong>Switch lanes</strong><span>Swipe left / right · A / D</span></p></div><div><span class="guide-key">↑</span><p><strong>Jump barriers</strong><span>Swipe up · W / ↑</span></p></div><div><span class="guide-key">↓</span><p><strong>Slide &amp; dive roll</strong><span>Swipe down · S · Use lanes to collect coins</span></p></div></div>
       <div class="best-card"><span>YOUR PERSONAL BEST</span><strong id="personal-best">${format(best)}<small>PTS</small></strong></div>
     </section>
     <section class="game-section" aria-label="Fraud Run game">
-      <div class="game-topline"><button id="arcade-home" aria-label="Go to home">⌂ HOME</button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
+      <div class="game-topline"><button id="arcade-home" aria-label="Go to home">${icon('home')}<span>HOME</span></button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
       <div class="game-frame">
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><small class="difficulty-label" id="difficulty">LV 1 · WARMUP</small><div class="speed-track"><i id="speed-fill"></i></div></div>
-        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-ability" id="setup-ability">Leonard · Second Wind: restore one heart, once per run. Space / ability button.</p><p class="powerup-guide">COLLECT: Mushroom ♥ heals · Star shields · Magnet 🧲 attracts coins · Gold ? doubles coins. Timed items refresh when collected again.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
-        <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
-        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">SPEND YOUR COINS →</button><button class="button subtle setup-action" id="change-runner">Change runner</button><button type="button" class="button subtle setup-action" id="result-home">← GO TO HOME</button></div></div>
+        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>${icon('chevron')}</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>READY TO<br><em>RUN?</em></h2><p>Collect coins. Dodge obstacles. Three hits ends your run.</p><p class="setup-ability" id="setup-ability">Second Wind · Restore one heart, once per run.</p><details class="run-help"><summary>Controls & power-ups</summary><div class="help-controls">↔ Change lanes · ↑ Jump · ↓ Slide<br>Swipe on mobile · Arrows / WASD on desktop<br>Space / ability button: character skill</div><div class="powerup-legend">${[['heart','Heal'],['shield','Shield'],['magnet','Magnet'],['double','2× coins']].map(([key,label])=>`<span>${icon(key)}${label}</span>`).join('')}</div></details><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">${icon('store')} STORE</button><button type="button" class="button subtle setup-action" id="setup-back">${icon('back')} MAPS</button><div class="form-error" id="start-error" role="status"></div></div></div>
+        <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Paused.</h2><p>Ready when you are.</p><button class="button primary" id="resume">RESUME ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
+        <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">RUN AGAIN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">${icon('store')} STORE</button><button class="button subtle setup-action" id="change-runner">${icon('user')} CHANGE RUNNER</button><button type="button" class="button subtle setup-action" id="result-home">${icon('home')} HOME</button></div></div>
         <div class="powerup-hud" id="powerup-hud" aria-label="Active power-ups"></div><button type="button" id="ability" class="ability-button" aria-label="Use character ability"><strong id="ability-name">Second Wind</strong><span id="ability-status">SPACE · READY</span></button><div class="game-toast" id="game-toast" aria-live="polite"></div>
         <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
       <div class="game-bottomline"><span>${icon('shield')} STAY SHARP. STAY AHEAD.</span><span id="distance">0 m</span></div>
       <div class="touch-controls" aria-label="Game controls"><button data-action="left" aria-label="Move left">${icon('left')}</button><button data-action="jump" aria-label="Jump">${icon('up')}<span>JUMP</span></button><button data-action="slide" aria-label="Slide">${icon('down')}<span>SLIDE</span></button><button data-action="right" aria-label="Move right">${icon('right')}</button></div>
     </section>
-    <aside class="side-panel"><nav class="mobile-arcade-nav" aria-label="Arcade shortcuts"><button type="button" id="store-mobile">COIN STORE ↗</button><a href="/leaderboard.html">TOP 30 ↗</a></nav>
-      <section class="leaderboard-card"><div class="panel-heading"><div><div class="eyebrow">THE ONES TO BEAT</div><h2>${icon('trophy')} Top 10 runners</h2></div><span class="live-label"><i></i> LIVE</span></div><div class="leaderboard-columns"><span>RANK / RUNNER</span><span>POINTS</span></div><ol id="leaderboard"></ol><p class="board-status" id="board-status" role="status">Connecting to the leaderboard…</p><div class="leaderboard-footer"><span id="player-count">0 runners</span><button id="refresh-board">Refresh ↻</button></div></section>
+    <aside class="side-panel"><nav class="mobile-arcade-nav" aria-label="Arcade shortcuts"><button type="button" id="store-mobile">${icon('store')} STORE</button><a href="/leaderboard.html">${icon('trophy')} TOP 30</a></nav>
+      <section class="leaderboard-card"><div class="panel-heading"><div><div class="eyebrow">THE ONES TO BEAT</div><h2>${icon('trophy')} Top 10 runners</h2></div><span class="live-label"><i></i> LIVE</span></div><div class="leaderboard-columns"><span>RANK / RUNNER</span><span>POINTS</span></div><ol id="leaderboard"></ol><p class="board-status" id="board-status" role="status">Connecting to the leaderboard…</p><div class="leaderboard-footer"><span id="player-count">0 runners</span><button id="refresh-board">${icon('refresh')} Refresh</button></div></section>
       <button class="phone-card" id="join-card"><div class="qr-mini">${icon('qr')}</div><div><strong>Your phone. Your high score.</strong><p>Scan, run, compete.<br>No download needed.</p></div>${icon('arrow')}</button>
       <section class="obstacle-card"><h2>KNOW YOUR OBSTACLES</h2><div><span class="enemy amber-enemy">≋</span><p><strong>Guardrails</strong><span>Jump or change lanes</span></p></div><div><span class="enemy pink-enemy">✳</span><p><strong>Space mines</strong><span>Jump or go around</span></p></div><div><span class="enemy amber-enemy">▲</span><p><strong>Traffic cones</strong><span>Jump or dodge</span></p></div></section>
       <a class="display-link" href="/leaderboard.html">${icon('external')} View top 30 runners →</a>
     </aside>
   </main>
   <footer><span>BUILT FOR THE FIUUTURE.</span><span>FIUU DAY <i>✳</i> AI SPECTRE 2026</span><span>CREATE. PLAY. COMPETE.</span></footer>
-  <dialog id="join-dialog"><div class="dialog-toolbar"><span>PLAY ON YOUR PHONE</span><button type="button" class="dialog-close" data-close aria-label="Close phone link">${icon('close')} CLOSE</button></div><div class="eyebrow">TAKE THE CHASE WITH YOU</div><h2>Scan. Run. Repeat.</h2><p id="join-description">Connect your phone to the same Wi-Fi as this computer, then scan.</p><canvas id="join-qr"></canvas><label for="join-url">GAME ADDRESS</label><input id="join-url" readonly/><button class="button primary" id="copy-url">COPY GAME LINK ${icon('qr')}</button><p class="dialog-note">For access over mobile data, the game needs public hosting. Office Wi-Fi may block connections between devices.</p></dialog>
+  <dialog id="join-dialog"><div class="dialog-toolbar"><span>PLAY ON YOUR PHONE</span><button type="button" class="dialog-close" data-close aria-label="Close phone link">${icon('close')} CLOSE</button></div><h2>Play on your phone</h2><p id="join-description">Connect your phone to the same Wi-Fi as this computer, then scan.</p><canvas id="join-qr"></canvas><label for="join-url">GAME ADDRESS</label><input id="join-url" readonly/><button class="button primary" id="copy-url">COPY GAME LINK ${icon('qr')}</button></dialog>
 
 `;
 
@@ -99,10 +91,9 @@ const game = new RunnerGame($('#game'), {
     $('#ability-name').textContent=ability.name;
     button.disabled=game.paused||state.ended||state.character==='swat'||state.cooldown>0||(state.character==='leonard'&&(state.abilityUsed||state.lives>=3));
     $('#ability-status').textContent=state.character==='swat'?(state.armour?'ARMOUR READY':`RECHARGE ${Math.ceil(state.cooldown)}s`):state.cooldown>0?`${Math.ceil(state.cooldown)}s COOLDOWN`:state.character==='leonard'?(state.abilityUsed?'USED THIS RUN':state.lives>=3?'HEALTH FULL':'SPACE · HEAL'):'SPACE · READY';
-    const effects: string[]=[];
-    for(const kind of ['shield','magnet','double'] as const)if(state[kind]>0)effects.push(`${POWERUPS[kind].name} ${Math.ceil(state[kind])}s`);
-    if(state.ghost>0)effects.push(`GHOST ${Math.ceil(state.ghost)}s`);
-    $('#powerup-hud').textContent=effects.join(' · ');
+    const badges=(['shield','magnet','double'] as const).filter(kind=>state[kind]>0).map(kind=>`<span class="effect-chip effect-${kind}" aria-label="${POWERUPS[kind].name}, ${Math.ceil(state[kind])} seconds">${icon(kind)}<b>${kind==='double'?'2×':kind==='magnet'?'Magnet':'Shield'}</b><span>${Math.ceil(state[kind])}s</span></span>`);
+    if(state.ghost>0)badges.push(`<span class="effect-chip">${icon('spark')} Ghost ${Math.ceil(state.ghost)}s</span>`);
+    const hud=$('#powerup-hud'),markup=badges.join('');if(hud.innerHTML!==markup)hud.innerHTML=markup;
     const multiplier=speedAt(state.elapsed)/18;
     $('#difficulty').textContent=`LV ${difficultyAt(state.elapsed).level} · ${difficultyAt(state.elapsed).name}`;$('#speed').textContent=`${multiplier.toFixed(1)}×`;$('#speed-fill').style.width=`${(multiplier-1)/2.5*100}%`;
     $('#distance').textContent=`${format(state.distance)} m`;
@@ -127,7 +118,7 @@ function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   if(game.office)game.office.attract=next==='landing'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(game.office&&next!=='playing'){game.office.preview=next==='maps';game.office.view=game.route;}
   $('#map-picker').hidden=next!=='maps';
-  $('#arcade-home').textContent=next==='setup'?'← MAPS':'⌂ HOME';
+  $('#arcade-home').innerHTML=next==='setup'?`${icon('back')} MAPS`:`${icon('home')} HOME`;
   $('#arcade-home').setAttribute('aria-label',next==='setup'?'Back to map selection':'Go to home');
   if(next==='maps'){
     $('#welcome').hidden=true;$('#result').hidden=true;mapCarousel.show(game.route);
@@ -200,7 +191,7 @@ async function api(path:string,input?:unknown) {
 }
 async function applyCharacter(id:CharacterId){
   const ready=game.office?await game.office.setCharacter(id):true;
-  if(ready){game.character=id;const ability=ABILITIES[id];$('#setup-ability').textContent=`${id.toUpperCase()} · ${ability.name}: ${ability.description}. ${id==='swat'?'Passive protection.':'Space / ability button.'}`;}
+  if(ready){game.character=id;const ability=ABILITIES[id];$('#setup-ability').textContent=`${ability.name} · ${ability.description}`;}
   return ready;
 }
 const characterStore=new CharacterStore(api,name=>{
@@ -298,7 +289,7 @@ async function refreshLeaderboard() {
       const score=document.createElement('span');score.className='board-score';score.textContent=format(entry.score);
       li.append(rank,avatar,name,score);list.append(li);
     });
-    $('#board-status').textContent=data.entries.length?'Your best run counts. Keep chasing.':'The board is wide open. Be the first to set a score.';
+    $('#board-status').textContent=data.entries.length?'':'No scores yet.';
     $('#player-count').textContent=`${format(data.players)} runner${data.players===1?'':'s'}`;$('.live-label').classList.remove('disconnected');
   }catch{ $('#board-status').textContent='Leaderboard offline. Reconnecting shortly…';$('.live-label').classList.add('disconnected'); }
   finally{refreshing=false;}
