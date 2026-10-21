@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptDecoder} from 'meshoptimizer';
 import {MAP_PURSUERS,PURSUERS,preparePursuer} from '../src/pursuer-models.ts';
-test('four maps resolve to four distinct pursuers and supplied Infosec owns the office role',()=>{assert.equal(MAP_PURSUERS.office,'infosec');assert.equal(MAP_PURSUERS.racing,'police');assert.equal(PURSUERS.infosec.height,2);assert.ok(PURSUERS.monster.height<=1.3&&PURSUERS.zombie.height<=1.3);assert.equal(new Set(Object.values(MAP_PURSUERS)).size,4);});
+test('four maps resolve to four distinct pursuers and supplied Infosec owns the office role',()=>{assert.equal(MAP_PURSUERS.office,'infosec');assert.equal(MAP_PURSUERS.racing,'police');assert.equal(PURSUERS.infosec.height,2);assert.ok(PURSUERS.monster.height>=1.6&&PURSUERS.monster.height<2&&PURSUERS.zombie.height>=1.6&&PURSUERS.zombie.height<2);assert.equal(new Set(Object.values(MAP_PURSUERS)).size,4);});
 test('optimized FBX pursuers keep animated textured rigs and finite forward poses',async()=>{
  await MeshoptDecoder.ready;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
  if(!globalThis.ProgressEvent)globalThis.ProgressEvent=class extends Event{constructor(type:string,init={}){super(type);Object.assign(this,init);}} as typeof ProgressEvent;

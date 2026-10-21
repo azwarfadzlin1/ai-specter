@@ -4,8 +4,8 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import type {RunMap} from './rules.ts';
 export const PURSUERS={
  infosec:{name:'Infosec',url:'/models/pursuers/infosec/infosec-mobile.glb',height:2,clip:'run'},
- monster:{name:'Monster',url:'/models/pursuers/monster/monster-mobile.glb',height:1.25,clip:'run'},
- zombie:{name:'Zombie',url:'/models/pursuers/zombie/zombie-mobile.glb',height:1.3,clip:'run'},
+ monster:{name:'Monster',url:'/models/pursuers/monster/monster-mobile.glb',height:1.75,clip:'run'},
+ zombie:{name:'Zombie',url:'/models/pursuers/zombie/zombie-mobile.glb',height:1.75,clip:'run'},
  police:{name:'Police Car',url:'/models/pursuers/police/police-mobile.glb',height:.8,clip:null}
 } as const;
 export type PursuerId=keyof typeof PURSUERS;

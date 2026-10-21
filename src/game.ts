@@ -173,7 +173,7 @@ export class RunnerGame {
       const monsterScale=Math.min(w/480,1.3)*(.72+(3-this.state.lives)*.12);
       const pursuerY=caught?h*.94+(runner.y+12-h*.94)*capture.lunge:h*(.98-(3-this.state.lives)*.018)+bob*.5;
       if(this.route==='racing')this.drawCar(monsterX,pursuerY,monsterScale*.8,0,false);
-      else this.drawCrawlMonster(monsterX,pursuerY,monsterScale*(this.route==='office'?1:.62));
+      else this.drawCrawlMonster(monsterX,pursuerY,monsterScale*(this.route==='office'?1:.84));
     }
     if(this.active){for(const item of this.state.pickups){const p=this.project(item.lane,item.z);c.fillStyle='#c4ff59';c.font=`bold ${Math.max(12,24*p.s)}px system-ui`;c.textAlign='center';c.fillText(({heart:'♥',shield:'★',magnet:'M',double:'2×'})[item.kind],p.x,p.y-24*p.s);}}
     const vignette = c.createLinearGradient(0,h*.8,0,h); vignette.addColorStop(0,'#080c1600'); vignette.addColorStop(1,'#080c16c0'); c.fillStyle=vignette;c.fillRect(0,h*.8,w,h*.2);

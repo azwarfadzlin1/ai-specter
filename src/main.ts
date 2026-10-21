@@ -45,7 +45,7 @@ history.replaceState({fiuuScreen:screen},'');
 document.querySelector('#app')!.innerHTML = `
   <header class="topbar">
     <a class="brand" href="/" aria-label="Fiuu Run home"><img class="brand-logo" src="/Fiuu_Logo-01.png" alt="Fiuu" width="3334" height="1250"/><span class="brand-divider"></span><span class="brand-event">AI SPECTRE<span>FIUU DAY / 2026</span></span></a>
-    <div class="top-actions"><span class="event-pill"><i></i> THE CHASE IS ON</span><button class="icon-button" id="sound" aria-label="Enable sound"></button><button class="button subtle small" id="join-top" aria-label="Play on your phone">${icon('qr')}<span>Play on your phone</span></button></div>
+    <div class="top-actions"><span class="event-pill"><i></i> THE CHASE IS ON</span><button class="icon-button" id="sound" aria-label="Enable sound"></button></div>
   </header>
   <main class="layout ${displayMode?'display-mode':''}">
     <section class="intro">
@@ -353,7 +353,7 @@ async function openJoin() {
   $('#join-description').textContent=config.public?'Open your camera and scan to join the chase.':'Connect your phone to the same Wi-Fi as this computer, then scan.';
   openPanel($<HTMLDialogElement>('#join-dialog'));$('#join-dialog').scrollTop=0;await QRCode.toCanvas($<HTMLCanvasElement>('#join-qr'),url,{width:220,margin:2,color:{dark:'#121622',light:'#ffffff'}});
 }
-$('#join-top').onclick=()=>void openJoin();$('#join-card').onclick=()=>void openJoin();
+$('#join-card').onclick=()=>void openJoin();
 $('#copy-url').onclick=async()=>{const input=$<HTMLInputElement>('#join-url');try{await navigator.clipboard.writeText(input.value);$('#copy-url').textContent='LINK COPIED';}catch{input.focus();input.select();$('#copy-url').textContent='SELECTED — COPY THE LINK';}setTimeout(()=>$('#copy-url').innerHTML=`COPY GAME LINK ${icon('qr')}`,2500);};
 
 if(displayMode)game.stop();
