@@ -1,7 +1,7 @@
 import {icon} from './ui-icons.ts';
 import './leaderboard.css';
 const root=document.querySelector('#leaderboard-app')!;
-root.innerHTML=`<header><a class="logo" href="/">fiuu<span>•</span></a><span>AI SPECTRE / FIUU RUN</span><a class="back" href="/">${icon('home')} HOME</a></header><main><div class="board-heading"><div><h1>THE TOP <em>30.</em></h1><p>Best score per runner.</p></div><button id="refresh">${icon('refresh')} REFRESH</button></div><p id="status" role="status" aria-live="polite">Loading the leaderboard…</p><div class="table-shell"><table><thead><tr><th>RANK</th><th>RUNNER</th><th class="distance-col">DISTANCE</th><th class="points-col">BEST SCORE</th></tr></thead><tbody id="runners"></tbody></table></div><footer><span id="count"></span><span>FIUU DAY · CREATE. PLAY. COMPETE.</span></footer></main>`;
+root.innerHTML=`<header><a class="logo" href="/"><img src="/Fiuu_Logo-01.png" alt="Fiuu" width="3334" height="1250"/></a><span>AI SPECTRE / FIUU RUN</span><a class="back" href="/">${icon('home')} HOME</a></header><main><div class="board-heading"><div><h1>THE TOP <em>30.</em></h1><p>Best score per runner.</p></div><button id="refresh">${icon('refresh')} REFRESH</button></div><p id="status" role="status" aria-live="polite">Loading the leaderboard…</p><div class="table-shell"><table><thead><tr><th>RANK</th><th>RUNNER</th><th class="distance-col">DISTANCE</th><th class="points-col">BEST SCORE</th></tr></thead><tbody id="runners"></tbody></table></div><footer><span id="count"></span><span>FIUU DAY · CREATE. PLAY. COMPETE.</span></footer></main>`;
 let loading=false;
 async function refresh(){
  if(loading)return;loading=true;const button=document.querySelector<HTMLButtonElement>('#refresh')!;button.disabled=true;

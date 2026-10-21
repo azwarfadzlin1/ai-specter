@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
-import { ACTIVE_CHASER } from './model-config.ts';
+import {MAP_PURSUERS,pursuerAsset,preparePursuer,type PursuerId} from './pursuer-models.ts';
 import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
 import { loadSuburbanEnvironment } from './suburban-scene.ts';
 import { createHeartModel } from './heart-model.ts';
@@ -75,7 +75,10 @@ export class OfficeScene {
   preview = false;
   attract = false;
   readonly blockersReady: Promise<boolean>;
-  readonly monsterReady: Promise<void>;
+  readonly monsterReady: Promise<boolean>;
+  private pursuers=new Map<PursuerId,ReturnType<typeof preparePursuer>>();
+  private pursuerLoads=new Map<PursuerId,Promise<ReturnType<typeof preparePursuer>>>();
+  private desiredPursuer:PursuerId|undefined;
   readonly suburbanReady: Promise<boolean>;
   readonly cityReady:Promise<void>;
   private office = new THREE.Group();
@@ -176,7 +179,7 @@ export class OfficeScene {
     this.scene.add(this.powerups.group,this.friends.group);
 
     this.characterReady=this.setCharacter('leonard');
-    this.monsterReady=this.loadMonster();
+    this.monsterReady=this.ensurePursuer('office');
     this.cityReady=this.loadCity();
     this.suburbanReady=this.loadSuburban();
     this.racingReady=this.loadRacing();
@@ -375,35 +378,20 @@ export class OfficeScene {
     return group;
   }
 
-  private async loadMonster() {
-    const canvas = this.renderer.domElement;
-    canvas.dataset.chaserModel = 'loading';
-    try {
-      const { scene: model, animations } = await new GLTFLoader().loadAsync(ACTIVE_CHASER.url);
-      const bounds = new THREE.Box3().setFromObject(model);
-      const height = bounds.getSize(new THREE.Vector3()).y;
-      if (!(height > 0)) throw new Error('Crawl monster has invalid bounds.');
-      model.scale.setScalar(2.1 / height);
-      model.updateMatrixWorld(true);
-      model.position.y -= new THREE.Box3().setFromObject(model).min.y;
-      model.traverse(child => {
-        if (!(child as THREE.Mesh).isMesh) return;
-        const mesh = child as THREE.Mesh; mesh.frustumCulled = false;
-        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) this.applyCurvature(material);
-      });
-      const clip = animations.find(animation => animation.name === 'crawl');
-      if (!clip) throw new Error('Crawl monster is missing its animation.');
-      this.monsterMixer = new THREE.AnimationMixer(model);
-      this.monsterCrawl = this.monsterMixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play();
-      this.monsterMixer.update(0);
-      this.monsterJaw=model.getObjectByName('mixamorigJaw')||null;if(this.monsterJaw)this.monsterJawRest.copy(this.monsterJaw.quaternion);
-      this.monster.add(model);
-      this.monsterFallback.visible = false;
-      canvas.dataset.chaserModel = 'crawl-monster';
-    } catch (error) {
-      canvas.dataset.chaserModel = 'fallback';
-      console.error('Crawl monster unavailable; keeping the procedural creature.', error);
-    }
+  async ensurePursuer(route:RunMap){
+    const id=MAP_PURSUERS[route],canvas=this.renderer.domElement;this.desiredPursuer=id;
+    if(!this.pursuerLoads.has(id))this.pursuerLoads.set(id,(async()=>{
+      const source=await pursuerAsset(id),model=cloneRig(source.scene);
+      model.traverse(child=>{if(!(child instanceof THREE.Mesh))return;child.frustumCulled=false;child.material=Array.isArray(child.material)?child.material.map(m=>m.clone()):child.material.clone();for(const material of Array.isArray(child.material)?child.material:[child.material])this.applyCurvature(material);});
+      const rig=preparePursuer(model,source.animations,id);this.pursuers.set(id,rig);this.monster.add(model);model.visible=false;return rig;
+    })().catch(error=>{this.pursuerLoads.delete(id);throw error;}));
+    try{
+      canvas.dataset.chaserModel='loading';const rig=await this.pursuerLoads.get(id)!;
+      if(this.desiredPursuer!==id)return false;
+      for(const loaded of this.pursuers.values())loaded.model.visible=loaded===rig;
+      this.monsterMixer=rig.mixer;this.monsterCrawl=rig.action;this.monsterJaw=rig.jaw;this.monsterJawRest.copy(rig.jawRest);this.monsterFallback.visible=false;
+      canvas.dataset.chaserModel=id;canvas.dataset.chaserMap=route;return true;
+    }catch(error){if(this.desiredPursuer===id){for(const loaded of this.pursuers.values())loaded.model.visible=false;this.monsterFallback.visible=true;canvas.dataset.chaserModel='fallback';}console.error('Pursuer could not load.',error);return false;}
   }
 
   private initParticles() {
@@ -920,6 +908,7 @@ export class OfficeScene {
   }
 
   render(state: RunState, clock: number, active: boolean, paused: boolean, color: string, shake: number) {
+    if(this.desiredPursuer!==MAP_PURSUERS[this.view])void this.ensurePursuer(this.view);
     const now = performance.now();
     const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
     this.lastFrameTime = now;
@@ -1041,9 +1030,9 @@ export class OfficeScene {
         let desired: RunnerAction = 'run';
         if(caught&&actions.hit)desired='hit';
         else if (isSlide && actions.slide) desired = 'slide';
-        else if (state.jump > 0) desired = actions.flip ? 'flip' : 'jump';
+        else if (state.jump > 0) desired = actions.jump ? 'jump' : 'flip';
         else if (this.hitAnimationRemaining > 0 && actions.hit) desired = 'hit';
-        updateRunnerAnimation(this.customRunner, desired, dt, moving||(caught&&this.monsterCatchTime<.65), pace);
+        updateRunnerAnimation(this.customRunner, desired, dt, moving||(caught&&this.monsterCatchTime<.65), pace,{jump:state.jump,slide:state.slide,serial:state.moveSerial,elapsed:state.elapsed});
         this.customRunner.group.position.y = jumpVal * 1.55;
         this.customRunner.group.rotation.z = -laneDelta * 0.35;
         this.renderer.domElement.dataset.runnerAction = this.customRunner.currentAction;

@@ -54,7 +54,7 @@ Submission uses single-use server-issued run tokens, server-calculated scores, d
 
 ## Runner characters
 
-Choose and unlock preset runners in the Coin Store. Selfie upload, AI portrait
+Choose and unlock preset runners in the Runner Store. Selfie upload, AI portrait
 generation, and custom colour selection have been removed. Scores and character
 purchases are preserved.
 
@@ -102,7 +102,7 @@ The files under `api/` expose the existing game API as Vercel Functions; Vercel 
 The frontend uses TypeScript, Vite, Three.js, and a Canvas 2D fallback. Google Fonts improves typography when online; system fonts are the fallback. The environment is created locally in code; Leonard uses the supplied model and skin textures. Production builds include the prepared model and exclude the large FBX source downloads.
 
 
-## Maps and coin store
+## Maps and runner store
 
 Each route has three exclusive hazards:
 
@@ -196,3 +196,11 @@ The phone uses full-screen panels with sticky Back/Close controls, large touch t
 Badges track six milestones from successfully saved runs, keyed by normalized name in this browser. Token retries do not count twice. Achievement progress is device-local and is not a Supabase reward/currency system.
 
 Photo opens a device-only photo picker/camera capture option. A centre-cropped 384px WebP is saved in browser storage, with an enable toggle and Remove control. It never leaves the device; no photo API, AI service, or database migration is used. Formats depend on the browser decoder (JPG/PNG/WebP recommended), with a 12 MB input limit. The 3D toy-style photo skin replaces selected existing jumpable obstacles on all maps, preserving each blocker's collision bounds. Coins and slide obstacles are never replaced. Removing/disabling the photo immediately restores original visuals. A 2D fallback also renders the photo skin.
+
+## Branding, pursuers and responsive actions
+
+The header and gameplay HUD use the supplied `public/Fiuu_Logo-01.png`, recoloured white with CSS while retaining its alpha and proportions. Runner Store, Leaderboard, Achievements and Photo obstacle share desktop navigation cards; the phone retains its bottom navigation. The existing post-Play How to play guide contains compact key/swipe instructions.
+
+Map pursuers are Fiuu HQ → Infosec, City District → Monster, Suburban Area → Zombie, Racing Track → original Crawl Monster. The three supplied FBXs are converted with `node scripts/prepare-pursuers.mjs` into animated, textured mobile GLBs (335–436 KB) and loaded/cached by map. Keep source FBXs locally in `public/models/crawl-monster`; Git ignores them and intermediate conversion files. Each new source supplies a run cycle; the existing procedural capture sequence remains, without a new authored attack animation. FBX shininess-exponent maps are unsupported by Three's importer; diffuse appearance is retained.
+
+Jump and slide durations shorten with speed and imported clips follow the same action clock as collision checks. Jump interrupts slide; down immediately dives into slide; near-landing jump input is briefly buffered. Swipes trigger at 16 pixels of travel, before finger release. Collision uses the pose at obstacle crossing rather than the end of the frame. Difficulty, maximum speed and obstacle density are unchanged. Regression tests cover alternating max-speed rows at 30/60/120 FPS, swipe threshold/cancellation, animation clock synchronization and imported pursuer rigs.

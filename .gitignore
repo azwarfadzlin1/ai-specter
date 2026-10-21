@@ -20,3 +20,7 @@ artifacts/
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+# Full preparation intermediates stay local; optimized pursuer GLBs are versioned.
+public/models/pursuers/*/*.gltf
+public/models/pursuers/*/*.bin
+public/models/pursuers/*/*.png

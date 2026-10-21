@@ -39,7 +39,7 @@ export interface Shot {id:number;lane:number;z:number;height?:number}
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
 export interface RunState {
   route:RunMap; lastSafeLane:number; waveCount:number; elapsed: number; distance: number; coins: number; lives: number; lane: number;
-  visualLane: number; jump: number; slide: number; invincible: number;
+  visualLane: number; jump: number; slide: number; jumpBuffer:number; moveSerial:number; invincible: number;
   character:RunnerCharacter; cooldown:number; abilityUsed:boolean; ghost:number; armour:boolean;
   shield:number; magnet:number; double:number; pickups:Pickup[]; pickupIn:number;
   shots:Shot[]; throwsLeft:number; throwIn:number; effectFlash:number;
@@ -55,9 +55,30 @@ export function scoreFor(distance: number, coins: number) { return Math.floor(di
 export function freshRun(route:RunMap='office',character:RunnerCharacter='leonard'): RunState {
   return { route, lastSafeLane:1, waveCount:0, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: 1, visualLane: 1,
     character,cooldown:0,abilityUsed:false,ghost:0,armour:character==='swat',shield:0,magnet:0,double:0,pickups:[],pickupIn:18,shots:[],throwsLeft:0,throwIn:0,effectFlash:0,
-    jump: 0, slide: 0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
+    jump: 0, slide: 0, jumpBuffer:0, moveSerial:0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
-export function jumpHeight(jump: number) { return jump > 0 ? Math.sin((1 - jump / 0.9) * Math.PI) : 0; }
+export const JUMP_CLOCK=.9,SLIDE_CLOCK=.75;
+export function movementRates(seconds:number){const jump=Math.min(2.25,1.25+(speedAt(seconds)/BASE_SPEED-1)*.4);return {jump,slide:jump*1.15};}
+export function jumpHeight(jump:number){return jump>0?Math.pow(Math.max(0,Math.sin((1-Math.min(JUMP_CLOCK,jump)/JUMP_CLOCK)*Math.PI)),.65):0;}
+type Movement=Pick<RunState,'jump'|'slide'|'jumpBuffer'|'moveSerial'|'elapsed'>;
+export function advanceMovement(state:Movement,dt:number,at=state.elapsed){
+ const rates=movementRates(at),before=state.jump;
+ state.jump=Math.max(0,state.jump-dt*rates.jump);state.slide=Math.max(0,state.slide-dt*rates.slide);
+ if(before>0&&state.jump===0&&state.jumpBuffer>0){const remaining=Math.max(0,dt-before/rates.jump);state.jump=Math.max(0,JUMP_CLOCK-remaining*rates.jump);state.jumpBuffer=0;state.moveSerial++;}
+ else state.jumpBuffer=Math.max(0,state.jumpBuffer-dt);
+ return state;
+}
+export type MoveAction='left'|'right'|'jump'|'slide';
+export function requestMove(state:RunState,action:MoveAction){
+ if(state.ended)return;
+ if(action==='left')state.lane=Math.max(0,state.lane-1);
+ if(action==='right')state.lane=Math.min(2,state.lane+1);
+ if(action==='jump'){
+  if(state.jump<=0){state.slide=0;state.jump=JUMP_CLOCK;state.jumpBuffer=0;state.moveSerial++;}
+  else if(state.jump/movementRates(state.elapsed).jump<=.09)state.jumpBuffer=.12;
+ }
+ if(action==='slide'&&state.slide<=0){state.jump=0;state.jumpBuffer=0;state.slide=SLIDE_CLOCK;state.moveSerial++;}
+}
 export function avoids(kind: ObstacleKind, jump: number, slide: number) {
   if(kind!=='coin'&&kind in SLIDE_CLEARANCE)return slide>0&&jump<=0;
   return kind === 'coin' || jumpHeight(jump)*1.55 > OBSTACLE_HEIGHTS[kind]+.08;
@@ -112,11 +133,14 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
   if (state.ended) return events;
   dt = Math.min(Math.max(dt, 0), 0.05);
   const previous = state.elapsed;
+  const movementBefore={jump:state.jump,slide:state.slide,jumpBuffer:state.jumpBuffer,moveSerial:state.moveSerial,elapsed:previous};
+  const poseAt=(oldZ:number)=>advanceMovement({...movementBefore},Math.min(dt,Math.max(0,(oldZ-6)/Math.max(.00001,delta)*dt)),previous);
   state.elapsed = Math.min(MAX_RUN_SECONDS, state.elapsed + dt);
   const delta = distanceAt(state.elapsed) - distanceAt(previous);
   state.distance += delta;
   state.visualLane += (state.lane - state.visualLane) * Math.min(1, dt * 22);
-  for(const key of ['jump','slide','invincible','cooldown','ghost','shield','magnet','double','effectFlash'] as const){
+  advanceMovement(state,dt,previous);
+  for(const key of ['invincible','cooldown','ghost','shield','magnet','double','effectFlash'] as const){
     const before=state[key];state[key]=Math.max(0,before-dt);
     if(before>0&&state[key]===0&&['ghost','shield','magnet','double'].includes(key))events.expired=true;
   }
@@ -138,7 +162,7 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
   }
   for(const item of state.pickups){
     const before=item.z;item.z-=delta;
-    if(before>6&&item.z<=6&&Math.abs(item.lane-state.visualLane)<.38&&jumpHeight(state.jump)*1.55<=1){
+    if(before>6&&item.z<=6&&Math.abs(item.lane-state.visualLane)<.38&&jumpHeight(poseAt(before).jump)*1.55<=1){
       applyPowerup(state,item.kind);events.pickup=item.kind;item.z=-99;
     }
   }
@@ -161,12 +185,13 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
       state.coins+=state.double>0?2:1;entity.collected=true;events.collected=true;continue;
     }
     if (!entity.checked && entity.z+delta > 6 && entity.z <= 6) {
+      const contactPose=poseAt(entity.z+delta);
       entity.checked = true;
       const contactWidth=entity.kind==='coin'?.32:(OBSTACLE_WIDTHS[entity.kind]/2+.2)/1.6;
       if (Math.abs(entity.lane - state.visualLane) < contactWidth) {
         if(entity.kind==='coin'){
-          if(jumpHeight(state.jump)*1.55<=1){state.coins+=state.double>0?2:1;entity.collected=true;events.collected=true;}
-        }else if(state.invincible<=0&&state.ghost<=0&&!avoids(entity.kind,state.jump,state.slide)){
+          if(jumpHeight(contactPose.jump)*1.55<=1){state.coins+=state.double>0?2:1;entity.collected=true;events.collected=true;}
+        }else if(state.invincible<=0&&state.ghost<=0&&!avoids(entity.kind,contactPose.jump,contactPose.slide)){
           if(state.shield>0){state.shield=0;events.blocked=true;}
           else if(state.armour){state.armour=false;state.cooldown=40;events.blocked=true;}
           else {state.lives--;events.hit=true;}

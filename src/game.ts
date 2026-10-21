@@ -1,6 +1,7 @@
+import {bindSwipeControls,keyboardMove} from './runner-input.ts';
 import {friendSlot} from './friend-obstacle.ts';
 import {catchPose,CATCH_REVEAL_MS} from './chase.ts';
-import { activateAbility, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
+import { activateAbility, requestMove, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
 export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed' | 'heart' | 'shield' | 'magnet' | 'double' | 'blocked' | 'destroyed' | 'thrown' | 'expired' | 'ability') => void; pause: () => void }
@@ -25,7 +26,6 @@ export class RunnerGame {
   private catchClock=0;
   private shake = 0;
   private milestone = 0;
-  private touch: { x: number; y: number } | null = null;
   private resizeObserver: ResizeObserver;
   private hooks: GameHooks;
   constructor(canvas: HTMLCanvasElement, hooks: GameHooks) {
@@ -45,21 +45,13 @@ export class RunnerGame {
       if (!canvas.parentElement?.querySelector('.graphics-notice')) canvas.parentElement?.append(notice);
     });
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(canvas);
-    canvas.addEventListener('pointerdown', e => { if(!this.active||this.paused)return; this.touch = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointerup', e => {
-      if (!this.touch||!this.active||this.paused){this.touch=null;return;}
-      const dx = e.clientX - this.touch.x, dy = e.clientY - this.touch.y; this.touch = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
-      if (Math.abs(dx) > Math.abs(dy)) this.input(dx < 0 ? 'left' : 'right');
-      else this.input(dy < 0 ? 'jump' : 'slide');
-    });
-    canvas.addEventListener('pointercancel', () => { this.touch = null; });
+    bindSwipeControls(canvas,()=>this.active&&!this.paused,action=>this.input(action));
     window.addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !this.active) return;
       const key = e.key.toLowerCase();
-      const action = ({ arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'jump', w: 'jump', arrowdown: 'slide', s: 'slide' } as const)[key as 'a'];
+      const action=keyboardMove(key);
       if(key===' '){e.preventDefault();if(!e.repeat)this.useAbility();}
-      if (action) { e.preventDefault(); this.input(action); }
+      if (action) { e.preventDefault(); if(!e.repeat)this.input(action); }
       if ((key === 'escape' || key === 'p') && !e.repeat) this.hooks.pause();
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.active && !this.paused) this.hooks.pause(); });
@@ -80,20 +72,7 @@ export class RunnerGame {
   stop() { this.active = false; }
   input(action: 'left' | 'right' | 'jump' | 'slide') {
     if (!this.active || this.paused) return;
-    if (action === 'left') this.state.lane = Math.max(0, this.state.lane - 1);
-    if (action === 'right') this.state.lane = Math.min(2, this.state.lane + 1);
-    if (action === 'jump') {
-      if (this.state.jump === 0 && this.state.slide === 0) this.state.jump = 0.9;
-    }
-    if (action === 'slide') {
-      if (this.state.jump > 0) {
-        // Fast-drop dive roll: immediately slam down from jump into slide
-        this.state.jump = 0;
-        this.state.slide = 0.8;
-      } else if (this.state.slide === 0) {
-        this.state.slide = 0.75;
-      }
-    }
+    requestMove(this.state,action);
   }
   setPortrait(source: string | null) {
     if (!source) { this.portrait = null; this.office?.setPortrait(null); return; }
