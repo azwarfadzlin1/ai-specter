@@ -165,12 +165,15 @@ export class RunnerGame {
     if(caught){c.translate(runner.x,runner.y);c.rotate(capture.runnerPitch*.75);c.scale(capture.runnerScale,capture.runnerScale);c.translate(-runner.x,-runner.y);}
     if(caught&&!capture.visible)c.globalAlpha=0;
     else if (this.state.invincible > 0 && Math.floor(this.clock*12)%2) c.globalAlpha=.4;
-    this.drawPerson(runner.x,runner.y+bob,Math.min(w/480,1.3),false,jumpHeight(this.state.jump),this.state.slide>0);
+    if(this.state.character==='civic')this.drawCar(runner.x,runner.y,Math.min(w/480,1.3),jumpHeight(this.state.jump),this.state.slide>0);
+    else this.drawPerson(runner.x,runner.y+bob,Math.min(w/480,1.3),false,jumpHeight(this.state.jump),this.state.slide>0);
     c.restore();
     if(this.state.lives<3){
       const monsterX=w*.5+(runner.x-w*.5)*.65;
       const monsterScale=Math.min(w/480,1.3)*(.72+(3-this.state.lives)*.12);
-      this.drawCrawlMonster(monsterX,caught?h*.94+(runner.y+12-h*.94)*capture.lunge:h*(.98-(3-this.state.lives)*.018)+bob*.5,monsterScale);
+      const pursuerY=caught?h*.94+(runner.y+12-h*.94)*capture.lunge:h*(.98-(3-this.state.lives)*.018)+bob*.5;
+      if(this.route==='racing')this.drawCar(monsterX,pursuerY,monsterScale*.8,0,false);
+      else this.drawCrawlMonster(monsterX,pursuerY,monsterScale*(this.route==='office'?1:.62));
     }
     if(this.active){for(const item of this.state.pickups){const p=this.project(item.lane,item.z);c.fillStyle='#c4ff59';c.font=`bold ${Math.max(12,24*p.s)}px system-ui`;c.textAlign='center';c.fillText(({heart:'♥',shield:'★',magnet:'M',double:'2×'})[item.kind],p.x,p.y-24*p.s);}}
     const vignette = c.createLinearGradient(0,h*.8,0,h); vignette.addColorStop(0,'#080c1600'); vignette.addColorStop(1,'#080c16c0'); c.fillStyle=vignette;c.fillRect(0,h*.8,w,h*.2);
@@ -181,7 +184,7 @@ export class RunnerGame {
     const {x,y,s}=this.project(lane,z), c=this.ctx, k=s*Math.min(this.width/480,1.3);
     c.save();c.translate(x,y);c.scale(k,k);if(kind!=='coin')c.scale(1.4,1.4);
     c.fillStyle='#00000040';c.beginPath();c.ellipse(0,3,28,8,0,0,Math.PI*2);c.fill();
-    if(this.friendPhoto&&friendSlot({id,kind:kind as import('./rules.ts').ObstacleKind})){this.round(-28,-43,56,43,7,'#9575e9');c.drawImage(this.friendPhoto,-18,-43,36,36);c.fillStyle='#c4ff59';c.fillRect(-25,-7,50,7);}
+    if(this.friendPhoto&&friendSlot({id,kind:kind as import('./rules.ts').ObstacleKind})){this.polygon([[-24,-44],[-12,-54],[32,-54],[22,-44]],'#91a3bd');this.polygon([[22,-44],[32,-54],[32,-10],[22,0]],'#586a87');c.drawImage(this.friendPhoto,-24,-44,46,44);}
     else if (kind==='coin') {
       c.translate(0,-25+Math.sin(this.clock*5+z)*3);c.shadowColor='#d5ff70';c.shadowBlur=15;
       c.fillStyle='#d4ff68';c.beginPath();c.ellipse(0,0,12,16,0,0,Math.PI*2);c.fill();c.shadowBlur=0;
@@ -207,6 +210,12 @@ export class RunnerGame {
       if(overhead){c.fillStyle='#58677b';c.fillRect(-34,-82,4,84);c.fillRect(30,-82,4,84);}
     }
     c.restore();
+  }
+  private drawCar(x:number,y:number,scale:number,jump:number,slide:boolean){
+    const c=this.ctx;c.save();c.translate(x,y-jump*92);c.scale(scale,scale*(slide?.45:1));
+    this.round(-27,-65,54,65,10,'#eff2f6');this.round(-21,-50,42,31,5,'#263a51');
+    c.fillStyle='#1357a5';c.fillRect(-27,-16,54,10);c.fillStyle='#ff4056';c.fillRect(-22,-8,12,5);c.fillRect(10,-8,12,5);
+    c.fillStyle='#287dff';c.fillRect(-17,-58,16,5);c.fillStyle='#ff4056';c.fillRect(1,-58,16,5);c.restore();
   }
   private drawCrawlMonster(x:number,y:number,scale:number){
     const c=this.ctx;c.save();c.translate(x,y);c.scale(scale,scale);

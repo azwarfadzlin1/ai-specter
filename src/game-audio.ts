@@ -94,7 +94,7 @@ export class GameAudio {
     const frequencies=notes[kind];if(!frequencies)return;
     const now=this.context.currentTime;
     this.musicGain?.gain.cancelScheduledValues(now);this.musicGain?.gain.setValueAtTime(.14,now);this.musicGain?.gain.linearRampToValueAtTime(RUN_VOLUME,now+.55);
-    const supplied:Sound|null=kind==='thrown'?'shuriken':kind==='heart'||(kind==='ability'&&character==='leonard')?'life':['shield','magnet','double'].includes(kind)||(kind==='ability'&&character!=='ninja')?'powerup':null;
+    const supplied:Sound|null=kind==='thrown'?'shuriken':kind==='heart'||(kind==='ability'&&(character==='leonard'||character==='civic'))?'life':['shield','magnet','double'].includes(kind)||(kind==='ability'&&character!=='ninja')?'powerup':null;
     if(kind==='ability'&&character==='ninja')return; // Each actual throw has its own swish.
     if(supplied&&this.buffers.has(supplied)){this.effect(supplied,supplied==='shuriken'?.32:supplied==='life'?.48:.42);return;}
     frequencies.forEach((frequency,index)=>{

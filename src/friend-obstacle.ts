@@ -4,17 +4,10 @@ import {SLIDE_CLEARANCE,OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS,type ObstacleKind,type 
 export function friendSlot(entity:Pick<Entity,'id'|'kind'>){return entity.kind!=='coin'&&!(entity.kind in SLIDE_CLEARANCE)&&Math.abs(entity.id)%4===0;}
 export function createFriendObstacle(texture:THREE.Texture,width=1.1,height=1.05){
  const group=new THREE.Group();group.name='friend-photo-obstacle';
- const suit=new THREE.MeshStandardMaterial({color:'#9575e9',roughness:.5});
- const trim=new THREE.MeshStandardMaterial({color:'#c4ff59',roughness:.4});
- const skin=new THREE.MeshStandardMaterial({color:'#e9c8a9',roughness:.8});
- const part=(geometry:THREE.BufferGeometry,material:THREE.Material,x:number,y:number,z:number)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);group.add(mesh);return mesh;};
- part(new THREE.BoxGeometry(.65,.36,.32),suit,0,.27,0);
- for(const side of [-1,1]){part(new THREE.BoxGeometry(.22,.16,.38),trim,side*.2,.08,.025);const arm=part(new THREE.CapsuleGeometry(.075,.18,3,6),suit,side*.43,.34,0);arm.rotation.z=side*.5;}
- part(new THREE.SphereGeometry(.31,16,12),skin,0,.72,0);
- const face=part(new THREE.CircleGeometry(.265,32),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,toneMapped:false}),0,.73,.322);
- face.name='friend-face';
- // Grounded and fitted inside the blocker collision dimensions, including arms.
- const box=new THREE.Box3().setFromObject(group),size=box.getSize(new THREE.Vector3());group.scale.set(width/size.x,height/size.y,.9/size.z);group.position.y=-box.min.y*group.scale.y;
+ // Every face uses the uploaded square photo. Keep the original blocker's
+ // width/height so visible edges still match jump and lane collision rules.
+ const face=new THREE.Mesh(new THREE.BoxGeometry(width,height,height),new THREE.MeshStandardMaterial({map:texture,roughness:.8,toneMapped:false}));
+ face.name='friend-face';face.position.y=height/2;group.add(face);
  return group;
 }
 export class FriendObstacles{

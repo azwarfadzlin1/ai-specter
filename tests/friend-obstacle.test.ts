@@ -5,7 +5,7 @@ test('photo skins retain jumpable collision bounds on every map and never replac
  for(const kind of new Set(Object.values(MAP_HAZARDS).flat())){
   if(kind in SLIDE_CLEARANCE){assert.equal(friendSlot({id:4,kind}),false);continue;}
   const model=createFriendObstacle(texture,OBSTACLE_WIDTHS[kind],OBSTACLE_HEIGHTS[kind]);const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
-  assert.ok(Math.abs(size.x-OBSTACLE_WIDTHS[kind])<1e-5);assert.ok(Math.abs(size.y-OBSTACLE_HEIGHTS[kind])<1e-5);assert.ok(Math.abs(box.min.y)<1e-5);assert.ok(size.x<1.6);assert.ok(model.getObjectByName('friend-face')!.position.z>.31,'photo sits in front of the head rather than being occluded');variants++;
+  assert.ok(Math.abs(size.x-OBSTACLE_WIDTHS[kind])<1e-5);assert.ok(Math.abs(size.y-OBSTACLE_HEIGHTS[kind])<1e-5);assert.ok(Math.abs(box.min.y)<1e-5);assert.ok(size.x<1.6);const cube=model.getObjectByName('friend-face') as THREE.Mesh;assert.equal(model.children.length,1);assert.ok(cube.geometry instanceof THREE.BoxGeometry);assert.equal((cube.material as THREE.MeshStandardMaterial).map,texture);assert.ok(Math.abs(size.z-size.y)<1e-5);variants++;
  }
  assert.ok(variants>=8);assert.equal(friendSlot({id:4,kind:'coin'}),false);assert.equal(friendSlot({id:5,kind:'guardrail'}),false);
 });

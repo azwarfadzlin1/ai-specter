@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RUNNER_FORWARD_YAW, updateRunnerAnimation, type RiggedRunner, type RunnerAction } from './runner-model.ts';
+import {fitVehicle,vehiclePose} from './vehicle-model.ts';
 import {MAP_PURSUERS,pursuerAsset,preparePursuer,type PursuerId} from './pursuer-models.ts';
 import { loadCityEnvironment, type CityEnvironment } from './city-scene.ts';
 import { loadSuburbanEnvironment } from './suburban-scene.ts';
@@ -264,6 +265,8 @@ export class OfficeScene {
     try {
       const asset=await characterAsset(id),model=cloneRig(asset.scene) as THREE.Group, animations=asset.animations;
       if(request!==this.characterRequest)return false;
+      if(id==='civic')fitVehicle(model);
+      else {
       const bounds = new THREE.Box3().setFromObject(model);
       const height = bounds.getSize(new THREE.Vector3()).y;
       if (!(height > 0)) throw new Error('Leonard has invalid bounds.');
@@ -271,6 +274,7 @@ export class OfficeScene {
       model.updateMatrixWorld(true);
       const normalized = new THREE.Box3().setFromObject(model);
       model.position.y -= normalized.min.y;
+      }
 
       // Keep imported rig transforms intact. Only runner.group owns the 180-degree yaw.
       const group = new THREE.Group();
@@ -301,8 +305,8 @@ export class OfficeScene {
         }
         actions[name] = action;
       }
-      if (!actions.run) throw new Error('Leonard is missing the running animation.');
-      const runner={group,mixer,actions,currentAction:'run' as const};
+      if (!actions.run&&id!=='civic') throw new Error('Runner is missing the running animation.');
+      const runner={group,mixer,actions,vehicle:id==='civic',currentAction:'run' as const};
       // Compile the selected skin without blocking a draw on the visible game.
       const preparation=new THREE.Scene();preparation.add(group);
       await this.renderer.compileAsync(preparation,this.camera,this.scene);
@@ -359,6 +363,7 @@ export class OfficeScene {
     this.customRunner.mixer.update(0);
     this.customRunner.group.position.y = 0;
     this.customRunner.group.rotation.set(0, 0, 0);
+    this.customRunner.group.scale.setScalar(1);
   }
 
   private createMonsterFallback() {
@@ -1035,6 +1040,7 @@ export class OfficeScene {
         updateRunnerAnimation(this.customRunner, desired, dt, moving||(caught&&this.monsterCatchTime<.65), pace,{jump:state.jump,slide:state.slide,serial:state.moveSerial,elapsed:state.elapsed});
         this.customRunner.group.position.y = jumpVal * 1.55;
         this.customRunner.group.rotation.z = -laneDelta * 0.35;
+        if(this.customRunner.vehicle)vehiclePose(this.customRunner.group,jumpVal,isSlide,laneDelta);
         this.renderer.domElement.dataset.runnerAction = this.customRunner.currentAction;
       }
 
@@ -1083,8 +1089,8 @@ export class OfficeScene {
         this.monsterX = THREE.MathUtils.lerp(this.monsterX, runnerWorldX, 1 - Math.exp(-10 * dt));
         if (caught) this.monsterCatchTime += dt;
       }
-      this.monster.position.set(this.monsterX,caught?capture.monsterLift:0,this.monsterGap-(caught?.45*capture.lunge:0));
-      this.monster.rotation.x=caught?capture.monsterPitch:0;
+      this.monster.position.set(this.monsterX,caught&&this.desiredPursuer!=='police'?capture.monsterLift:0,this.monsterGap-(caught?.45*capture.lunge:0));
+      this.monster.rotation.x=caught&&this.desiredPursuer!=='police'?capture.monsterPitch:0;
       this.monster.rotation.y = RUNNER_FORWARD_YAW;
       if(this.monsterJaw)this.monsterJaw.quaternion.copy(this.monsterJawRest);
       if (chaseMoving && this.monster.visible) {

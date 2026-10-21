@@ -7,6 +7,7 @@ export const RUNNER_FORWARD_YAW = Math.PI;
 export const LEONARD_URL = ACTIVE_RUNNER.url;
 export type RunnerAction = 'run' | 'jump' | 'flip' | 'slide' | 'hit';
 export interface RiggedRunner {
+  vehicle?:boolean;
   group: Group;
   mixer: AnimationMixer;
   actions: Partial<Record<RunnerAction, AnimationAction>>;

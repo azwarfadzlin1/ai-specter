@@ -24,3 +24,6 @@ Thumbs.db
 public/models/pursuers/*/*.gltf
 public/models/pursuers/*/*.bin
 public/models/pursuers/*/*.png
+# User-supplied full vehicle sources stay local; mobile GLBs are versioned.
+public/models/crawl-monster/police_car.glb
+public/models/honda_civic_character/honda_civic_malaysia_police_car.glb

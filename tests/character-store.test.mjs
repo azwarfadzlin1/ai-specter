@@ -37,3 +37,8 @@ test('Supabase shop sends only whitelisted server actions and propagates purchas
   await assert.rejects(()=>store.shop('azwar','buy','swat'),e=>e.status===400&&/Not enough/.test(e.message));
   assert.deepEqual(sent,{path:'/rest/v1/rpc/fraud_store',body:{p_player:'azwar',p_action:'buy',p_character:'swat'}});
 });
+
+test('Honda Civic purchases cost 1000 coins once and persist with the existing name',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'fiuu-civic-'));let store=createScoreStore({dataDir:dir});
+ try{store.start('civic-credit','driver','Driver');store.save('civic-credit',10000,5000,1200,200);const profile=store.shop('driver','buy','civic');assert.equal(profile.balance,200);assert.equal(profile.equipped,'civic');assert.ok(profile.owned.includes('civic'));assert.equal(store.shop('driver','buy','civic').balance,200);store.close();store=createScoreStore({dataDir:dir});assert.equal(store.shop('driver').equipped,'civic');assert.equal(store.best('driver').best,10000);}finally{store.close();rmSync(dir,{recursive:true,force:true});}
+});

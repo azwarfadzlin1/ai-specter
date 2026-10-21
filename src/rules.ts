@@ -25,12 +25,13 @@ export function difficultyAt(seconds:number){
   return DIFFICULTY_STAGES[0];
 }
 export function waveInterval(seconds:number){const stage=difficultyAt(seconds);return stage.rows*stage.gap;}
-export type RunnerCharacter='leonard'|'ninja'|'james'|'swat';
+export type RunnerCharacter='leonard'|'ninja'|'james'|'swat'|'civic';
 export const ABILITIES={
   leonard:{name:'Second Wind',description:'Restore one heart · once per run',cooldown:0},
   ninja:{name:'Shuriken',description:'Throw three shuriken down your lane · 30s cooldown',cooldown:30},
   james:{name:'Ghost Mode',description:'Pass through obstacles for 4s · 35s cooldown',cooldown:35},
-  swat:{name:'Armour',description:'Absorb one hit · automatically recharges in 40s',cooldown:40}
+  swat:{name:'Armour',description:'Absorb one hit · automatically recharges in 40s',cooldown:40},
+  civic:{name:'Pit Stop',description:'Repair one heart · once per run',cooldown:0}
 } as const;
 export type PowerupKind='heart'|'shield'|'magnet'|'double';
 export const POWERUPS={heart:{name:'HEART',duration:0},shield:{name:'SHIELD',duration:12},magnet:{name:'COIN MAGNET',duration:8},double:{name:'DOUBLE COINS',duration:8}} as const;
@@ -115,7 +116,7 @@ export function maxCoinsForDistance(distance:number){return (Math.floor(distance
 export function activateAbility(state:RunState){
   if(state.ended||state.cooldown>0)return false;
   if(state.character==='swat')return false; // Passive protection, no wasted activation.
-  if(state.character==='leonard'){
+  if(state.character==='leonard'||state.character==='civic'){
     if(state.abilityUsed||state.lives>=3)return false;
     state.lives=Math.min(3,state.lives+1);state.abilityUsed=true;
   }else if(state.character==='james')state.ghost=4;

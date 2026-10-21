@@ -16,8 +16,8 @@ async function asset(url:string){
   g.buffers[0].uri='data:application/octet-stream;base64,'+binary.toString('base64');
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(JSON.stringify(g),'');
 }
-test('all store runners include bound run, jump, slide, flip and hit clips with the same forward direction',async()=>{
-  for(const character of CHARACTERS){
+test('all humanoid store runners include bound run, jump, slide, flip and hit clips with the same forward direction',async()=>{
+  for(const character of CHARACTERS.filter(c=>c.id!=='civic')){
     const {scene,animations}=await asset(character.url);
     assert.deepEqual(new Set(animations.map(a=>a.name)),new Set(['run','jump','slide','flip','hit']));
     let foot:THREE.Object3D|undefined,toe:THREE.Object3D|undefined;

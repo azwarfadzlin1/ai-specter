@@ -2,11 +2,11 @@
 begin;
 create table if not exists public.fraud_profiles (
   player text primary key,
-  equipped text not null default 'leonard' check (equipped in ('leonard','james','ninja','swat'))
+  equipped text not null default 'leonard' check (equipped in ('leonard','james','ninja','swat','civic'))
 );
 create table if not exists public.fraud_purchases (
   player text not null references public.fraud_profiles(player),
-  character text not null check (character in ('james','ninja','swat')),
+  character text not null check (character in ('james','ninja','swat','civic')),
   price integer not null check (price > 0),
   created timestamptz not null default now(),
   primary key (player, character)
@@ -31,7 +31,7 @@ begin
   select coalesce(sum(coins),0) into v_earned from fraud_runs where player=p_player;
   select coalesce(sum(price),0) into v_spent from fraud_purchases where player=p_player;
   if p_action <> 'profile' then
-    v_price := case p_character when 'leonard' then 0 when 'james' then 250 when 'ninja' then 500 when 'swat' then 750 else null end;
+    v_price := case p_character when 'leonard' then 0 when 'james' then 250 when 'ninja' then 500 when 'swat' then 750 when 'civic' then 1000 else null end;
     if v_price is null then return jsonb_build_object('error','Unknown character.'); end if;
     if p_character <> 'leonard' and not exists(select 1 from fraud_purchases where player=p_player and character=p_character) then
       if p_action='equip' then return jsonb_build_object('error','Unlock this character first.'); end if;

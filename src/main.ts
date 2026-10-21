@@ -4,7 +4,7 @@ import {openPanel,syncPanels} from './panel-navigation.ts';
 import './powerups.css';
 import './character-store.css';
 import {CharacterStore} from './character-store.ts';
-import type {CharacterId,StoreProfile} from './character-catalog.ts';
+import {CHARACTERS,type CharacterId,type StoreProfile} from './character-catalog.ts';
 import {MAP_HAZARDS,HAZARD_NAMES,hazardInstruction} from './rules.ts';
 import './style.css';
 import './neon.css';
@@ -66,7 +66,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Paused.</h2><p>Ready when you are.</p><button class="button primary" id="resume">RESUME ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button subtle" id="leave-unsaved" hidden>Leave without saving</button><button class="button primary" id="again">RUN AGAIN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">${icon('store')} STORE</button><button class="button subtle setup-action" id="change-runner">${icon('back')} CHANGE MAP</button><button type="button" class="result-achievements" id="result-achievements" aria-label="View unlocked achievements" hidden></button><button type="button" class="button subtle setup-action" id="result-home">${icon('home')} HOME</button></div></div>
         <div class="powerup-hud" id="powerup-hud" aria-label="Active power-ups"></div><button type="button" id="ability" class="ability-button" aria-label="Use character ability"><strong id="ability-name">Second Wind</strong><span id="ability-status">SPACE · READY</span></button><div class="game-toast" id="game-toast" aria-live="polite"></div>
-        <div class="chase-hud"><span>${icon('shield')} MONSTER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
+        <div class="chase-hud"><span>${icon('shield')} PURSUER DISTANCE</span><div id="lives" role="img" aria-label="3 lives remaining"><i>♥</i><i>♥</i><i>♥</i></div></div>
       </div>
       <div class="game-bottomline"><span>${icon('shield')} STAY SHARP. STAY AHEAD.</span><span id="distance">0 m</span></div>
       <div class="touch-controls" aria-label="Game controls"><button data-action="left" aria-label="Move left">${icon('left')}</button><button data-action="jump" aria-label="Jump">${icon('up')}<span>JUMP</span></button><button data-action="slide" aria-label="Slide">${icon('down')}<span>SLIDE</span></button><button data-action="right" aria-label="Move right">${icon('right')}</button></div>
@@ -100,8 +100,8 @@ const game = new RunnerGame($('#game'), {
     $('#score').textContent=format(scoreFor(state.distance,state.coins));$('#coins').textContent=format(state.coins);
     const ability=ABILITIES[state.character],button=$<HTMLButtonElement>('#ability');button.hidden=!game.active||game.paused||state.ended;$('#powerup-hud').hidden=button.hidden;
     $('#ability-name').textContent=ability.name;
-    button.disabled=game.paused||state.ended||state.character==='swat'||state.cooldown>0||(state.character==='leonard'&&(state.abilityUsed||state.lives>=3));
-    $('#ability-status').textContent=state.character==='swat'?(state.armour?'ARMOUR READY':`RECHARGE ${Math.ceil(state.cooldown)}s`):state.cooldown>0?`${Math.ceil(state.cooldown)}s COOLDOWN`:state.character==='leonard'?(state.abilityUsed?'USED THIS RUN':state.lives>=3?'HEALTH FULL':'SPACE · HEAL'):'SPACE · READY';
+    button.disabled=game.paused||state.ended||state.character==='swat'||state.cooldown>0||((state.character==='leonard'||state.character==='civic')&&(state.abilityUsed||state.lives>=3));
+    $('#ability-status').textContent=state.character==='swat'?(state.armour?'ARMOUR READY':`RECHARGE ${Math.ceil(state.cooldown)}s`):state.cooldown>0?`${Math.ceil(state.cooldown)}s COOLDOWN`:(state.character==='leonard'||state.character==='civic')?(state.abilityUsed?'USED THIS RUN':state.lives>=3?'HEALTH FULL':'SPACE · HEAL'):'SPACE · READY';
     const badges=(['shield','magnet','double'] as const).filter(kind=>state[kind]>0).map(kind=>`<span class="effect-chip effect-${kind}" aria-label="${POWERUPS[kind].name}, ${Math.ceil(state[kind])} seconds">${icon(kind)}<b>${kind==='double'?'2×':kind==='magnet'?'Magnet':'Shield'}</b><span>${Math.ceil(state[kind])}s</span></span>`);
     if(state.ghost>0)badges.push(`<span class="effect-chip">${icon('spark')} Ghost ${Math.ceil(state.ghost)}s</span>`);
     const hud=$('#powerup-hud'),markup=badges.join('');if(hud.innerHTML!==markup)hud.innerHTML=markup;
@@ -110,17 +110,17 @@ const game = new RunnerGame($('#game'), {
     $('#distance').textContent=`${format(state.distance)} m`;
     [...$('#lives').children].forEach((life,i)=>life.classList.toggle('lost',i>=state.lives));$('#lives').setAttribute('aria-label',`${state.lives} lives remaining`);
   },
-  event(kind) { if(['heart','shield','magnet','double','blocked','destroyed','thrown','expired','ability'].includes(kind)){gameAudio.power(kind,game.state.character);if(kind in POWERUPS)toast(`${POWERUPS[kind as keyof typeof POWERUPS].name} COLLECTED`);if(kind==='blocked')toast('PROTECTION ABSORBED THE HIT');if(kind==='ability')toast(`${ABILITIES[game.state.character].name.toUpperCase()} ACTIVATED`);}  if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast('WATCH OUT — THE MONSTER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`LEVEL ${difficultyAt(game.state.elapsed).level} · ${difficultyAt(game.state.elapsed).name}!`);} },
+  event(kind) { if(['heart','shield','magnet','double','blocked','destroyed','thrown','expired','ability'].includes(kind)){gameAudio.power(kind,game.state.character);if(kind in POWERUPS)toast(`${POWERUPS[kind as keyof typeof POWERUPS].name} COLLECTED`);if(kind==='blocked')toast('PROTECTION ABSORBED THE HIT');if(kind==='ability')toast(`${ABILITIES[game.state.character].name.toUpperCase()} ACTIVATED`);}  if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast(game.route==='racing'?'WATCH OUT — THE POLICE ARE CLOSER':'WATCH OUT — THE PURSUER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`LEVEL ${difficultyAt(game.state.elapsed).level} · ${difficultyAt(game.state.elapsed).name}!`);} },
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
 $('#ability').onclick=()=>game.useAbility();
 game.color='#c4ff59';game.setPortrait(null);
 function syncHome(){
  const name=cleanPlayerName($<HTMLInputElement>('#nickname').value),id=homeProfile?.equipped||game.character;
- $('#home-name').textContent=name||'Welcome, runner';$('#home-runner').textContent=id[0].toUpperCase()+id.slice(1)+' · '+ABILITIES[id].name;
+ $('#home-name').textContent=name||'Welcome, runner';$('#home-runner').textContent=CHARACTERS.find(c=>c.id===id)!.name+' · '+ABILITIES[id].name;
  $('#home-balance').textContent=homeProfile?format(homeProfile.balance):'—';
  for(const selector of ['#home-avatar','#map-avatar']){const image=document.querySelector<HTMLImageElement>(selector);if(image)image.src=`/models/previews/${id}.webp`;}
- const label=document.querySelector('#map-runner-label');if(label)label.textContent=id[0].toUpperCase()+id.slice(1);
+ const label=document.querySelector('#map-runner-label');if(label)label.textContent=CHARACTERS.find(c=>c.id===id)!.name;
 }
 function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing',fromHistory=false) {
   if(next==='setup')next='maps';
@@ -298,10 +298,10 @@ async function finishRun(state:RunState) {
   $('#pause').hidden=true;$('#pause-overlay').hidden=true;game.paused=false;finishing=state;
   lastScore=scoreFor(state.distance,state.coins);
   $('#result-achievements').textContent='';$('#result-achievements').hidden=true;$('#final-score').textContent=format(lastScore);$('#final-distance').textContent=`${format(state.distance)}m`;$('#final-coins').textContent=format(state.coins);$('#final-speed').textContent=`${(speedAt(state.elapsed)/18).toFixed(1)}×`;
-  $('#result-eyebrow').textContent=state.lives<=0?'THE MONSTER CAUGHT YOU':state.elapsed>=600?'DISTRICT LEGEND':'RUN COMPLETE';
+  $('#result-eyebrow').textContent=state.lives<=0?(state.route==='racing'?'THE POLICE CAUGHT YOU':'THE PURSUER CAUGHT YOU'):state.elapsed>=600?'DISTRICT LEGEND':'RUN COMPLETE';
   $('#result-title').textContent=lastScore>best?'A new personal best.':'What a run.';
   if(state.lives<=0){
-    toast('CAUGHT BY THE CRAWL MONSTER');
+    toast(state.route==='racing'?'CAUGHT BY THE POLICE':'CAUGHT BY THE PURSUER');
     await wait(CATCH_REVEAL_MS);gameAudio.completeCatch();
   }
   $('#result').hidden=false;if(state.lives>0)tone(260,.2);await saveRun();gameAudio.menu();
