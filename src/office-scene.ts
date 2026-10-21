@@ -1,3 +1,4 @@
+import {RouteScenery,ROAD_THEMES} from './route-scenery.ts';
 import {FriendObstacles} from './friend-obstacle.ts';
 import {PowerupScene} from './powerup-scene.ts';
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
@@ -84,6 +85,8 @@ export class OfficeScene {
   readonly cityReady:Promise<void>;
   private office = new THREE.Group();
   private outdoor = new THREE.Group();
+  private routeScenery=new Map<string,RouteScenery>();
+  private reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   private actors = new THREE.Group();
   private powerups=new PowerupScene();
   private friends=new FriendObstacles();
@@ -701,56 +704,15 @@ export class OfficeScene {
     try{this.racingEnvironment=await loadRacingEnvironment(m=>this.applyCurvature(m));this.racing.add(this.racingEnvironment.group);canvas.dataset.racingModel='loaded';return true;}
     catch(error){canvas.dataset.racingModel='failed';console.error('Racing map could not load.',error);return false;}
   }
-  private buildRacing(){
-    const batch=new Batch();
-    batch.add(this.box,this.material('#559261'),[0,-.13,0],[48,.2,8]);
-    batch.add(this.box,this.material('#42484f'),[0,-.015,0],[8,.03,8]);
-    for(const side of [-1,1])for(let z=-3.5;z<4;z+=1){
-      batch.add(this.box,this.material(z%2===-.5?'#efebe5':'#f0524b'),[side*4,.015,z],[.35,.05,1]);
-    }
-    for(const x of [-.8,.8])for(const z of [-2,2])batch.add(this.box,this.material('#e8edf3'),[x,.015,z],[.045,.012,1.4]);
-    for(const {geometry,material}of batch.bake()){
-      const mesh=new THREE.InstancedMesh(geometry,material,SECTION_COUNT);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
-      this.racingChunks.push(mesh);this.racing.add(mesh);
-    }
+  private addRouteScenery(route:'outdoor'|'suburban'|'racing',parent:THREE.Group){
+    const scenery=new RouteScenery(route,material=>this.applyCurvature(material));
+    this.routeScenery.set(route,scenery);parent.add(scenery.group);
   }
-  private buildSuburban(){
-    const batch=new Batch();
-    const add=(color:string,p:Vector,s:Vector)=>batch.add(this.box,this.material(color),p,s);
-    add('#83ae68',[0,-.11,0],[44,.18,8]);
-    add('#606a70',[0,.005,0],[5.6,.025,8]);
-    for(const side of [-1,1]){
-      add('#d9d4c3',[side*3.05,.03,0],[.3,.08,8]);
-      add('#efead9',[side*2.7,.025,0],[.06,.018,8]);
-    }
-    for(const x of [-.8,.8])for(const z of [-2,2])add('#f2ebc9',[x,.025,z],[.045,.012,1.6]);
-    for(const {geometry,material}of batch.bake()){
-      const mesh=new THREE.InstancedMesh(geometry,material,SECTION_COUNT);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
-      this.suburbanChunks.push(mesh);this.suburban.add(mesh);
-    }
-  }
+  private buildRacing(){this.addRouteScenery('racing',this.racing);}
+  private buildSuburban(){this.addRouteScenery('suburban',this.suburban);}
 
   private buildOutdoor() {
-    const road = new Batch();
-    const add = (mat: Material, p: Vector, s: Vector) => road.add(this.box, mat, p, s);
-    add(this.material('#c7c8be'), [0, -0.10, 0], [42, 0.18, 8]);
-    add(this.material('#278dcc'), [0, 0.006, 0], [5.6, 0.025, 8]);
-    for (const side of [-1, 1]) {
-      add(this.material('#e5e8df'), [side * 3.5, .06, 0], [1.4, .12, 8]);
-      add(this.material('#b8e8fa', .1), [side * 2.65, .025, 0], [.05, .009, 8]);
-      for (const z of [-3, -1, 1, 3]) add(this.material('#a6b3b3'), [side * 3.5, .125, z], [1.4, .008, .025]);
-    }
-    for (const x of [-.8, .8]) for (const z of [-2, 2]) {
-      add(this.material('#68b3dd'), [x, .024, z], [.025, .006, 1.5]);
-    }
-    for (const { geometry, material } of road.bake()) {
-      const mesh = new THREE.InstancedMesh(geometry, material, SECTION_COUNT);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      this.outdoorChunks.push(mesh);
-      this.outdoor.add(mesh);
-    }
+    this.addRouteScenery('outdoor',this.outdoor);
     // The track stays playable while GLBs load, or if a download fails.
     const fallback = new Batch();
     for (const side of [-1, 1]) {
@@ -929,6 +891,7 @@ export class OfficeScene {
     {
       const distance = active || state.ended ? state.distance * WORLD_SCALE : clock * 1.2;
       const offset = distance % SECTION_LENGTH;
+      if(this.view!=='office')this.routeScenery.get(this.view)?.update(distance,clock,pace,active&&!paused,this.reducedMotion.matches);
       if (this.outdoor.visible) this.city?.update(distance);
       if(this.suburban.visible)this.suburbanEnvironment?.update(distance);
       if(this.racing.visible)this.racingEnvironment?.update(distance);
@@ -1137,7 +1100,7 @@ export class OfficeScene {
       }
 
       const fog = this.scene.fog as THREE.Fog;
-      fog.color.set(this.office.visible ? '#bdc7c7' : '#c2dfed');
+      fog.color.set(this.view==='office'?'#bdc7c7':ROAD_THEMES[this.view].fog);
       fog.near = this.office.visible ? 28 : 42;
       fog.far = this.office.visible ? 90 : 125;
       (this.scene.background as THREE.Color).copy(fog.color);

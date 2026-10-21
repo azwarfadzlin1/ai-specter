@@ -10,7 +10,7 @@ export type CityModel = typeof CITY_MODELS[number];
 export const CITY_TEXTURE_URL = '/models/city/Textures/colormap.png';
 export const CITY_BLOCK_LENGTH = 48;
 const BLOCK_COUNT = 4;
-export type Placement = { x: number; z: number; scale: number; yaw: number };
+export type Placement = { x: number; z: number; scale: number; yaw: number; heightScale?:number };
 export interface SceneryLayout { name:string; models:readonly string[]; blockLength:number; placements:(name:string)=>Placement[] }
 
 export function cityPlacements(name: CityModel): Placement[] {
@@ -80,7 +80,7 @@ export class CityEnvironment {
       for (let block = 0; block < BLOCK_COUNT; block++) for (const placement of placements) {
         this.transform.position.set(placement.x, 0, 16 - block * this.blockLength + offset + placement.z);
         this.transform.rotation.set(0, placement.yaw, 0);
-        this.transform.scale.setScalar(placement.scale);
+        this.transform.scale.set(placement.scale,placement.scale*(placement.heightScale??1),placement.scale);
         this.transform.updateMatrix();
         mesh.setMatrixAt(index++, this.transform.matrix);
       }

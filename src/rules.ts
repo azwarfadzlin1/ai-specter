@@ -35,6 +35,13 @@ export const ABILITIES={
 } as const;
 export type PowerupKind='heart'|'shield'|'magnet'|'double';
 export const POWERUPS={heart:{name:'HEART',duration:0},shield:{name:'SHIELD',duration:12},magnet:{name:'COIN MAGNET',duration:8},double:{name:'DOUBLE COINS',duration:8}} as const;
+/** A modest recovery boost: 28% instead of 20%, at the existing pickup cadence. */
+export function pickupKind(lives:number,roll:number):PowerupKind{
+  const r=Math.max(0,Math.min(.999,roll));
+  if(lives<3&&r<.28)return 'heart';
+  if(r<.4)return 'shield';
+  return r<.7?'magnet':'double';
+}
 export interface Pickup {id:number;lane:number;z:number;kind:PowerupKind}
 export interface Shot {id:number;lane:number;z:number;height?:number}
 export interface Entity { id: number; lane: number; z: number; kind: ObstacleKind; checked: boolean; collected?: boolean }
@@ -155,7 +162,7 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
       const coin=wave.find(e=>e.kind==='coin');
       if(coin){
         const r=Math.max(0,Math.min(.999,random()));
-        const kind:PowerupKind=r<(state.lives<3?.2:0)?'heart':r<.4?'shield':r<.7?'magnet':'double';
+        const kind=pickupKind(state.lives,r);
         state.pickups.push({id:state.nextId++,lane:coin.lane,z:coin.z-10,kind});
         state.pickupIn=24+random()*10;
       }

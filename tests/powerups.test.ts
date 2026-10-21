@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {freshRun,stepRun,activateAbility,applyPowerup,scoreFor,maxCoinsForDistance,distanceAt} from '../src/rules.ts';
+import {freshRun,stepRun,activateAbility,applyPowerup,scoreFor,maxCoinsForDistance,distanceAt,pickupKind} from '../src/rules.ts';
 const run=(character:Parameters<typeof freshRun>[1]='leonard')=>{const state=freshRun('office',character);state.spawnIn=999;return state;};
 function barrier(state:ReturnType<typeof freshRun>,lane=1,z=6.1){state.entities.push({id:state.nextId++,lane,z,kind:'guardrail',checked:false});}
 function tick(state:ReturnType<typeof freshRun>,seconds:number){for(let t=0;t<seconds-1e-7;t+=.05)stepRun(state,Math.min(.05,seconds-t),()=>.5);}
@@ -49,13 +49,23 @@ test('shuriken fires three shots, destroys only obstacles in the shot lane and p
  assert.ok(state.cooldown>28);assert.equal(state.throwsLeft,0);
 });
 test('power-up spawning leaves obstacles unchanged and places items ahead of a clear coin lane',()=>{
- const seen=new Set<string>();for(const r of [.01,.25,.5,.9]){
+ const seen=new Set<string>();for(const r of [.01,.32,.5,.9]){
   const state=run();state.lives=2;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>r);
   assert.equal(state.pickups.length,1);const item=state.pickups[0];seen.add(item.kind);
   assert.ok(state.entities.some(e=>e.kind==='coin'&&e.lane===item.lane&&Math.abs(e.z-item.z-10)<.001));
   assert.ok(!state.entities.some(e=>e.kind!=='coin'&&e.lane===item.lane&&Math.abs(e.z-item.z)<8));
  }
  assert.equal(seen.size,4);
+});
+
+test('health pickups get a modest 28 percent share only while hurt, without changing cadence',()=>{
+ const counts={heart:0,shield:0,magnet:0,double:0};
+ for(let i=0;i<1000;i++){
+  counts[pickupKind(2,(i+.5)/1000)]++;
+  assert.notEqual(pickupKind(3,(i+.5)/1000),'heart');
+ }
+ assert.deepEqual(counts,{heart:280,shield:120,magnet:300,double:300});
+ assert.equal(freshRun().pickupIn,18);
 });
 test('all character abilities and item state reset for a new run',()=>{
  const a=run('ninja');activateAbility(a);applyPowerup(a,'double');applyPowerup(a,'shield');tick(a,.1);

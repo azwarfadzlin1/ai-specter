@@ -1,34 +1,40 @@
-import {createCoinMagnet} from './powerup-models.ts';
+import {createCoinMagnet,createShieldPickup,createPickupHalo} from './powerup-models.ts';
+import {createHeartModel} from './heart-model.ts';
 import {RunnerAura} from './runner-aura.ts';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {POWERUPS,type PowerupKind,type RunState} from './rules.ts';
-const COLORS={heart:'#ff5384',shield:'#baff46',magnet:'#56e7ff',double:'#ffce52'};
-const MODELS={heart:'/models/powerup/super_mushroom_-_super_mario.glb',shield:'/models/powerup/power_star.glb',double:'/models/powerup/mystery-block-mobile.glb'};
+const COLORS={heart:'#ff79a8',shield:'#54dbff',magnet:'#56e7ff',double:'#ffce52'};
+const MODELS={double:'/models/powerup/mystery-block-mobile.glb'};
 function label(text:string,color:string){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;
-  const c=canvas.getContext('2d')!;c.fillStyle='#101927';c.fillRect(0,0,256,64);c.strokeStyle=color;c.lineWidth=5;c.strokeRect(3,3,250,58);c.fillStyle=color;c.font='bold 26px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,32);
+  const c=canvas.getContext('2d')!;c.fillStyle='#101927';c.fillRect(0,0,256,64);c.strokeStyle=color;c.lineWidth=5;c.strokeRect(3,3,250,58);c.fillStyle=color;c.font='bold 23px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('COLLECT '+text,128,32,238);
   const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthWrite:false}));sprite.scale.set(1.45,.36,1);sprite.position.y=1;return sprite;
 }
 /** Small pooled effects, independent of the scenery and character rigs. */
 export class PowerupScene{
   group=new THREE.Group();private templates=new Map<PowerupKind,THREE.Group>();private items=new Map<number,THREE.Group>();private shots:THREE.Mesh[]=[];
   private aura=new RunnerAura();private ghost=false;
+  private reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   constructor(){
     this.group.add(this.aura.group);
     const loader=new GLTFLoader(),loads=new Map<string,Promise<THREE.Group>>();
     for(const kind of Object.keys(POWERUPS) as PowerupKind[]){
-      const group=new THREE.Group();const fallback=new THREE.Mesh(new THREE.OctahedronGeometry(.4),new THREE.MeshStandardMaterial({color:COLORS[kind],emissive:COLORS[kind],emissiveIntensity:.35}));group.add(kind==='magnet'?createCoinMagnet():fallback,label(POWERUPS[kind].name,COLORS[kind]));this.templates.set(kind,group);
-      if(kind==='magnet')continue;
+      const group=new THREE.Group(),body=new THREE.Group();body.name='pickup-body';
+      const fallback=new THREE.Mesh(new THREE.BoxGeometry(.55,.55,.55),new THREE.MeshStandardMaterial({color:COLORS[kind],emissive:COLORS[kind],emissiveIntensity:.35}));
+      const content=kind==='shield'?createShieldPickup():kind==='heart'?createHeartModel():kind==='magnet'?createCoinMagnet():fallback;
+      if(kind==='heart')content.scale.setScalar(.75);
+      body.add(content);group.add(body,createPickupHalo(COLORS[kind]),label(kind==='heart'?'+1 HEART':POWERUPS[kind].name,COLORS[kind]));this.templates.set(kind,group);
+      if(kind!=='double')continue;
       const url=MODELS[kind];if(!loads.has(url))loads.set(url,loader.loadAsync(url).then(g=>g.scene));
       void loads.get(url)!.then(source=>{
-        const model=new THREE.Group(),content=source.clone(true);if(kind==='shield')content.rotation.x+=Math.PI/2;model.add(content);
+        const model=new THREE.Group(),content=source.clone(true);model.add(content);
         const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
         model.traverse(node=>{if(node instanceof THREE.Mesh){node.material=Array.isArray(node.material)?node.material.map(m=>m.clone()):node.material.clone();for(const material of Array.isArray(node.material)?node.material:[node.material])if('color' in material&&kind==='double')(material as THREE.MeshStandardMaterial).color.lerp(new THREE.Color(COLORS[kind]),.7);}});
         const scale=.78/Math.max(size.x,size.y,size.z,.001);model.scale.setScalar(scale);model.position.copy(center.multiplyScalar(-scale));
         // Keep existing clones useful if a download finishes during a run.
         for(const target of [group,...[...this.items.values()].filter(g=>g.userData.kind===kind)]){
-          target.remove(target.children[0]);target.add(model.clone(true));
+          const body=target.getObjectByName('pickup-body')!;body.clear();body.add(model.clone(true));
         }
       }).catch(()=>{/* The coloured fallback stays playable on a slow connection. */});
     }
@@ -44,8 +50,8 @@ export class PowerupScene{
       visible.add(item.id);let object=this.items.get(item.id);
       if(object&&object.userData.kind!==item.kind){this.group.remove(object);this.items.delete(item.id);object=undefined;}
       if(!object){object=this.templates.get(item.kind)!.clone(true);object.userData.kind=item.kind;this.items.set(item.id,object);this.group.add(object);}
-      object.position.set((item.lane-1)*1.6,.85+Math.sin(clock*3)*.1,-(item.z-6)*.6);
-      const model=object.children.find(c=>!(c instanceof THREE.Sprite));if(model)model.rotation.y=item.kind==='magnet'?Math.sin(clock*1.8)*.35:clock*1.6;
+      object.position.set((item.lane-1)*1.6,.85+(this.reducedMotion.matches?0:Math.sin(clock*3)*.08),-(item.z-6)*.6);
+      const model=object.getObjectByName('pickup-body');if(model)model.rotation.y=this.reducedMotion.matches?0:item.kind==='double'?clock*1.2:Math.sin(clock*1.8)*.25;
     }
     for(const [id,item] of this.items)if(!visible.has(id)){this.group.remove(item);this.items.delete(id);}
     this.aura.render(state,clock,runner);

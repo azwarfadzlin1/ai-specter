@@ -19,6 +19,21 @@ export type BlockerModel = keyof typeof BLOCKER_ASSETS;
 export const BLOCKER_YAWS:Partial<Record<BlockerModel,number>>={cheep:Math.PI/2,bullet:Math.PI/2};
 
 export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
+  if(kind==='whiteBarrier'){
+    // The pale textured export disappeared against the streetscape. Give the
+    // overhead obstacle an opaque amber silhouette and dark warning bands.
+    model.traverse(child=>{
+      if(!(child instanceof THREE.Mesh))return;
+      const repaint=(source:THREE.Material)=>{
+        const material=source.clone() as THREE.MeshStandardMaterial;
+        material.map=null;material.vertexColors=false;material.color=new THREE.Color('#f39a23');
+        material.emissive=new THREE.Color('#8c3900');material.emissiveIntensity=.18;
+        material.transparent=false;material.opacity=1;material.metalness=0;material.roughness=.8;material.needsUpdate=true;
+        return material;
+      };
+      child.material=Array.isArray(child.material)?child.material.map(repaint):repaint(child.material);
+    });
+  }
   model.rotation.y+=BLOCKER_YAWS[kind]||0;
   model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model,true), size=bounds.getSize(new THREE.Vector3()), centre=bounds.getCenter(new THREE.Vector3());
@@ -48,6 +63,30 @@ export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
     const geometry=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());
     if(!geometry)throw new Error('Could not prepare obstacle geometry');
     const mesh=new THREE.Mesh(geometry,material);mesh.position.y=kind==='coin'?0:(SLIDE_CLEARANCE[kind]||0);baked.add(mesh);
+  }
+  if(kind==='whiteBarrier'){
+    const dark=new THREE.MeshBasicMaterial({color:'#182632'});
+    const amber=new THREE.MeshBasicMaterial({color:'#ffb63e'});
+    // Front-facing plates stay within the original collision envelope.
+    for(const side of [-1,1]){
+      const post=new THREE.Mesh(new THREE.BoxGeometry(.1,.92,.06),dark);
+      post.position.set(side*.62,1.45,.38);baked.add(post);
+    }
+    const beam=new THREE.Mesh(new THREE.BoxGeometry(1.38,.28,.07),dark);beam.position.set(0,1.74,.4);baked.add(beam);
+    for(let i=0;i<7;i++){
+      const stripe=new THREE.Mesh(new THREE.BoxGeometry(.09,.25,.014),amber);
+      stripe.position.set(-.57+i*.19,1.74,.444);stripe.rotation.z=-.28;baked.add(stripe);
+    }
+    // A downward arrow gives a shape cue as well as a color cue for sliding.
+    const shape=new THREE.Shape();shape.moveTo(-.1,.07);shape.lineTo(.1,.07);shape.lineTo(.1,-.015);shape.lineTo(.18,-.015);shape.lineTo(0,-.14);shape.lineTo(-.18,-.015);shape.lineTo(-.1,-.015);shape.closePath();
+    const arrow=new THREE.Mesh(new THREE.ShapeGeometry(shape),dark);arrow.position.set(0,1.3,.46);baked.add(arrow);
+    for(const material of [dark,amber]){
+      const pieces=baked.children.filter((node):node is THREE.Mesh=>node instanceof THREE.Mesh&&node.material===material);
+      const parts=pieces.map(piece=>{piece.updateMatrix();return piece.geometry.clone().applyMatrix4(piece.matrix);});
+      const geometry=mergeGeometries(parts);parts.forEach(part=>part.dispose());
+      for(const piece of pieces){baked.remove(piece);piece.geometry.dispose();}
+      if(geometry)baked.add(new THREE.Mesh(geometry,material));
+    }
   }
   return baked;
 }
