@@ -8,7 +8,7 @@ function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
   const context={state:'running',currentTime:0,resumed:0,destination:{},
     resume(){this.resumed++;return Promise.resolve();},
     createGain:()=>({gain:{value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}}),
-    decodeAudioData:async()=>({duration:60}),
+    decodeAudioData:async(bytes:ArrayBuffer)=>({duration:60,tag:new Uint8Array(bytes)[0]}),
     createOscillator:()=>{const oscillator={type:'sine',frequency:{setValueAtTime(){}},stopped:false,onended:null as null|(()=>void),connect(){},disconnect(){},start(){},stop(at?:number){if(at===undefined){this.stopped=true;this.onended?.();}}};oscillators.push(oscillator);return oscillator;},
     createBufferSource:()=>{
       const source={buffer:null,loop:false,playbackRate:{value:1},stopped:false,starts:[] as number[][],onended:null as null|(()=>void),
@@ -20,6 +20,35 @@ function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
   const audio=new GameAudio(enabled,message=>errors.push(message),()=>context as unknown as AudioContext,read);
   return {audio,context,sources,errors,oscillators};
 }
+
+const soundTag=(name:keyof typeof SOUND_ASSETS)=>Object.keys(SOUND_ASSETS).indexOf(name)+1;
+const taggedRead=async(url:string)=>new Uint8Array([Object.values(SOUND_ASSETS).indexOf(url as typeof SOUND_ASSETS[keyof typeof SOUND_ASSETS])+1]).buffer;
+
+test('Civic uses metal hits and its own loss cue; humans use bone cracks and the regular ending',async()=>{
+ const {audio,sources}=fixture(true,taggedRead);await audio.unlock();audio.start();
+ for(const character of ['leonard','james','ninja','swat']){audio.crash(character);assert.equal(sources.at(-1).buffer.tag,soundTag('bone'));}
+ audio.crash('civic');const hit=sources.at(-1);assert.equal(hit.buffer.tag,soundTag('metal'));
+ audio.finish(true,'civic');assert.equal(hit.stopped,false,'final impact survives the transition to capture');
+ const count=sources.length;audio.completeCatch();assert.equal(sources.length,count+1);assert.equal(sources.at(-1).buffer.tag,soundTag('carEnd'));
+ audio.completeCatch();assert.equal(sources.length,count+1,'loss sound plays once');
+ audio.setEnabled(false);assert.ok(sources.every(s=>s.stopped));audio.setEnabled(true);
+ audio.start();audio.finish(true,'leonard');audio.completeCatch();assert.equal(sources.at(-1).buffer.tag,soundTag('end'));
+ audio.start();audio.finish(false,'civic');assert.equal(sources.at(-1).buffer.tag,soundTag('end'),'quitting or completing a run is not a car loss');
+});
+
+test('custom damage audio respects pause and visibility and falls back if uploads fail',async()=>{
+ const {audio,sources}=fixture(true,async url=>{
+  if([SOUND_ASSETS.bone,SOUND_ASSETS.metal,SOUND_ASSETS.carEnd].includes(url as any))throw new Error('offline');
+  return taggedRead(url);
+ });
+ await audio.unlock();audio.start();
+ audio.crash('civic');assert.equal(sources.at(-1).buffer.tag,soundTag('crash'));
+ audio.crash('ninja');assert.equal(sources.at(-1).buffer.tag,soundTag('crash'));
+ audio.pause();const count=sources.length;audio.crash('civic');assert.equal(sources.length,count);
+ audio.resume();audio.setVisible(false);const hidden=sources.length;audio.crash('civic');assert.equal(sources.length,hidden);
+ audio.setVisible(true);audio.finish(true,'civic');audio.completeCatch();assert.equal(sources.at(-1).buffer.tag,soundTag('end'));
+ audio.start();audio.finish(true,'civic');audio.start();const restarted=sources.length;audio.completeCatch();assert.equal(sources.length,restarted,'new runs cancel an old pending loss cue');
+});
 
 test('music loops once, resumes at its paused position, and restarts from zero for another run',async()=>{
   const {audio,context,sources}=fixture();

@@ -46,8 +46,13 @@ export class CharacterStore {
       const card=this.dialog.querySelector<HTMLElement>(`[data-character="${c.id}"]`)!,button=card.querySelector<HTMLButtonElement>('button')!;
       const equipped=p?.equipped===c.id,owned=p?.owned.includes(c.id);
       card.classList.toggle('is-equipped',equipped);
+      const locked=c.price>0&&!owned;
+      card.classList.toggle('is-locked',locked);
+      let badge=card.querySelector<HTMLElement>('.store-ownership');
+      if(!badge){badge=document.createElement('span');badge.className='store-ownership';card.querySelector('.store-model')!.append(badge);}
+      badge.innerHTML=locked?`${icon('lock')} Locked`:equipped?`${icon('check')} Equipped`:owned?`${icon('check')} Owned`:'Free starter';
       button.disabled=this.busy||!p||equipped||(!owned&&p.balance<c.price);
-      button.textContent=this.busy?'PLEASE WAIT…':!p?'LOAD YOUR RUNNER':equipped?'EQUIPPED ✓':owned?'EQUIP RUNNER':p.balance<c.price?`${c.price-p.balance} MORE COINS`:`UNLOCK · ${c.price} COINS`;
+      button.textContent=this.busy?'PLEASE WAIT…':!p?'LOAD YOUR RUNNER':equipped?'EQUIPPED ✓':owned?'EQUIP RUNNER':p.balance<c.price?`LOCKED · ${c.price-p.balance} MORE COINS`:`BUY · ${c.price} COINS`;
       button.classList.toggle('primary',!!p&&!equipped&&(owned||p.balance>=c.price));
     }
   }

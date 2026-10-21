@@ -3,6 +3,9 @@ export const SOUND_ASSETS = {
   home:'/theme_background_sound/videoplayback%20(1).weba',
   coin:'/models/sound/subway-surfers-coin-collect.mp3',
   crash:'/models/sound/subway-surfers-crash.mp3',
+  metal:'/models/sound/metal-pipe-clang.mp3',
+  bone:'/models/sound/bone-crack.mp3',
+  carEnd:'/models/honda_civic_character/car-crash_OwBDipR.mp3',
   end:'/models/sound/endsound.weba',
   powerup:'/models/sound/power-up.mp3',
   life:'/models/sound/extra-life.mp3',
@@ -26,6 +29,7 @@ export class GameAudio {
   private voices=new Set<AudioBufferSourceNode>();
   private crashVoices=new Set<AudioBufferSourceNode>();
   private endPending=false;
+  private endSound:Sound='end';
   private offset=0;
   private startedAt=0;
   private coinStreak=0;
@@ -73,7 +77,7 @@ export class GameAudio {
   }
   menu(home=true){if(this.phase==='running'||this.phase==='paused')return;this.phase=home?'menu':'idle';this.playMusic();}
   setVisible(visible:boolean){this.visible=visible;if(!visible){this.pauseMusic();this.stopEffects();}else this.playMusic();}
-  start(){this.stopEffects();this.resetCoinStreak();this.phase='running';this.playMusic();}
+  start(){this.endPending=false;this.stopEffects();this.resetCoinStreak();this.phase='running';this.playMusic();}
   coin(){
     if(!this.enabled||this.phase!=='running'||!this.context)return;
     const now=this.context.currentTime;
@@ -81,12 +85,17 @@ export class GameAudio {
     this.lastCoin=now;this.effect('coin',.7,2**(COIN_PITCH_STEPS[this.coinStreak]/12));
   }
   missCoin(){this.resetCoinStreak();}
-  crash(){this.resetCoinStreak();if(this.phase==='running')this.effect('crash',.8);}
+  crash(character?:string){
+    this.resetCoinStreak();
+    if(this.phase!=='running')return;
+    const sound:Sound=character==='civic'?'metal':character?'bone':'crash';
+    this.effect(this.buffers.has(sound)?sound:'crash',sound==='metal'?.5:.65);
+  }
   pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
   end(allowCrashTail=false){this.endPending=false;this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
-  finish(deferEnd=false){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.endPending=deferEnd;if(!deferEnd)this.effect('end',.65);}
-  completeCatch(){if(!this.endPending)return;this.endPending=false;this.effect('end',.65);}
+  finish(deferEnd=false,character?:string){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.endSound=deferEnd&&character==='civic'&&this.buffers.has('carEnd')?'carEnd':'end';this.endPending=deferEnd;if(!deferEnd)this.effect(this.endSound,.65);}
+  completeCatch(){if(!this.endPending)return;this.endPending=false;this.effect(this.endSound,.65);}
   /** Uploaded character cues with short synthesised fallbacks and feedback. */
   power(kind:string,character?:string){
     if(!this.enabled||!this.visible||this.phase!=='running'||!this.context||!this.master)return;
@@ -131,7 +140,7 @@ export class GameAudio {
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=volume;source.connect(gain);gain.connect(this.master!);
     this.voices.add(source);
-    if(name==='crash')this.crashVoices.add(source);
+    if(name==='crash'||name==='metal'||name==='bone')this.crashVoices.add(source);
     source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();};
     if(name==='shuriken')source.start(0,0,Math.min(.8,buffer.duration));else source.start();
   }

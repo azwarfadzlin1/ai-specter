@@ -3,3 +3,5 @@
 body:has(#store-dialog[open]){overflow:hidden!important}#store-dialog{overscroll-behavior:contain}
 
 .setup-hazards{font-size:11px!important;line-height:1.5!important;color:#c4ff49!important;border-block:1px solid #bca1ff30;padding:8px 0;overflow-wrap:anywhere}
+
+.store-model{position:relative}.store-ownership{position:absolute;inset:auto 0 4px;display:flex;align-items:center;justify-content:center;gap:5px;width:fit-content;margin-inline:auto;padding:5px 8px;border-radius:6px;background:#101622;color:#eef3ff;font-size:10px;font-weight:700;line-height:1.2}.store-model .store-ownership{font-size:10px;color:#eef3ff}.store-ownership svg{width:13px;height:13px}.store-character.is-locked .store-model img{filter:grayscale(1);opacity:.55}.store-character.is-locked .store-ownership{border:1px solid #697b9d}.store-character.is-equipped .store-ownership{color:#c4ff49}

@@ -111,7 +111,7 @@ const game = new RunnerGame($('#game'), {
     $('#distance').textContent=`${format(state.distance)} m`;
     [...$('#lives').children].forEach((life,i)=>life.classList.toggle('lost',i>=state.lives));$('#lives').setAttribute('aria-label',`${state.lives} lives remaining`);
   },
-  event(kind) { if(['heart','shield','magnet','double','blocked','destroyed','thrown','expired','ability'].includes(kind)){gameAudio.power(kind,game.state.character);if(kind in POWERUPS)toast(`${POWERUPS[kind as keyof typeof POWERUPS].name} COLLECTED`);if(kind==='blocked')toast('PROTECTION ABSORBED THE HIT');if(kind==='ability')toast(`${ABILITIES[game.state.character].name.toUpperCase()} ACTIVATED`);}  if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash();toast(game.route==='racing'?'WATCH OUT — THE POLICE ARE CLOSER':'WATCH OUT — THE PURSUER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`LEVEL ${difficultyAt(game.state.elapsed).level} · ${difficultyAt(game.state.elapsed).name}!`);} },
+  event(kind) { if(['heart','shield','magnet','double','blocked','destroyed','thrown','expired','ability'].includes(kind)){gameAudio.power(kind,game.state.character);if(kind in POWERUPS)toast(`${POWERUPS[kind as keyof typeof POWERUPS].name} COLLECTED`);if(kind==='blocked')toast('PROTECTION ABSORBED THE HIT');if(kind==='ability')toast(`${ABILITIES[game.state.character].name.toUpperCase()} ACTIVATED`);}  if(kind==='coinMiss')gameAudio.missCoin();if(kind==='coin')gameAudio.coin();if(kind==='hit'){gameAudio.crash(game.state.character);toast(game.route==='racing'?'WATCH OUT — THE POLICE ARE CLOSER':'WATCH OUT — THE PURSUER IS CLOSER');navigator.vibrate?.(70);}if(kind==='speed'){tone(620,.15);toast(`LEVEL ${difficultyAt(game.state.elapsed).level} · ${difficultyAt(game.state.elapsed).name}!`);} },
   end: state=>void finishRun(state), pause:()=>togglePause()
 });
 $('#ability').onclick=()=>game.useAbility();
@@ -295,7 +295,7 @@ function togglePause() {if(!game.active)return;game.paused=!game.paused;$('#abil
 $('#pause').onclick=togglePause;$('#resume').onclick=togglePause;
 $('#quit').onclick=()=>{game.stop();$('#pause-overlay').hidden=true;void finishRun({...game.state});};
 async function finishRun(state:RunState) {
-  gameAudio.finish(state.lives<=0);$('#ability').hidden=true;$('#powerup-hud').hidden=true;
+  gameAudio.finish(state.lives<=0,state.character);$('#ability').hidden=true;$('#powerup-hud').hidden=true;
   $('#pause').hidden=true;$('#pause-overlay').hidden=true;game.paused=false;finishing=state;
   lastScore=scoreFor(state.distance,state.coins);
   $('#result-achievements').textContent='';$('#result-achievements').hidden=true;$('#final-score').textContent=format(lastScore);$('#final-distance').textContent=`${format(state.distance)}m`;$('#final-coins').textContent=format(state.coins);$('#final-speed').textContent=`${(speedAt(state.elapsed)/18).toFixed(1)}×`;
