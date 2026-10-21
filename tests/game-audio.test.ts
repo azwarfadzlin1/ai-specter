@@ -5,7 +5,7 @@ import {GameAudio,SOUND_ASSETS,THEME_VOLUME,RUN_VOLUME} from '../src/game-audio.
 
 function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
   const sources:any[]=[],oscillators:any[]=[];
-  const context={currentTime:0,resumed:0,destination:{},
+  const context={state:'running',currentTime:0,resumed:0,destination:{},
     resume(){this.resumed++;return Promise.resolve();},
     createGain:()=>({gain:{value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}}),
     decodeAudioData:async()=>({duration:60}),
@@ -139,4 +139,14 @@ test('final-hit ending waits for the capture animation and plays the end cue exa
  assert.equal(sources[0].stopped,true);assert.equal(sources[1].stopped,false);assert.equal(sources.length,2);
  audio.completeCatch();assert.equal(sources.length,3);assert.equal(sources.at(-1).loop,false);audio.completeCatch();assert.equal(sources.length,3);
  audio.start();assert.ok(sources.slice(0,3).every(s=>s.stopped));
+});
+
+test('blocked autoplay preloads once and a later gesture resumes the same home loop without muting',async()=>{
+ let reads=0;const {audio,context,sources}=fixture(true,async()=>{reads++;return new ArrayBuffer(1);});
+ context.state='suspended';context.resume=()=>{context.resumed++;return Promise.reject(new Error('gesture required'));};
+ let notifications=0;audio.onStateChange=()=>notifications++;audio.menu();await audio.unlock();
+ assert.equal(audio.needsGesture,true);assert.equal(sources.filter(s=>s.loop).length,1);const downloaded=reads;
+ context.resume=()=>{context.resumed++;context.state='running';return Promise.resolve();};
+ await audio.unlock();assert.equal(audio.needsGesture,false);assert.equal(reads,downloaded);assert.equal(sources.filter(s=>s.loop).length,1);assert.ok(notifications>0);
+ audio.setEnabled(false);await audio.unlock();assert.equal(audio.needsGesture,false);assert.equal(sources[0].stopped,true,'saved mute remains respected');
 });

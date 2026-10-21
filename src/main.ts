@@ -177,14 +177,28 @@ async function loadMapPreview(route:RunMap,ready?:Promise<unknown>){
   finally{loadingPreviews.delete(route);}
 }
 void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);void loadMapPreview('racing',game.office?.racingReady);
-function updateSound() { $('#sound').innerHTML=icon(soundOn?'sound':'mute');$('#sound').setAttribute('aria-label',soundOn?'Mute sound':'Enable sound');$('#sound').setAttribute('aria-pressed',String(soundOn));$('#pause-sound').textContent=soundOn?'Mute sound':'Enable sound'; }
-updateSound();$('#sound').onclick=()=>{soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);};
+function updateSound() {
+  const pending=soundOn&&gameAudio.needsGesture,button=$('#sound');
+  button.innerHTML=icon(pending?'play':soundOn?'sound':'mute');
+  const label=pending?'Play background music':soundOn?'Mute sound':'Enable sound';
+  button.setAttribute('aria-label',label);button.setAttribute('title',label);button.setAttribute('aria-pressed',String(soundOn&&!pending));button.classList.toggle('sound-pending',pending);
+  $('#pause-sound').textContent=pending?'Play sound':soundOn?'Mute sound':'Enable sound';
+}
+gameAudio.onStateChange=updateSound;
+updateSound();$('#sound').onclick=()=>{
+  if(soundOn&&gameAudio.needsGesture){void gameAudio.unlock();return;}
+  soundOn=!soundOn;storage.set('fraudrun:sound',String(soundOn));gameAudio.setEnabled(soundOn);updateSound();if(soundOn)tone(520);
+};
 $('#pause-sound').onclick=()=>$('#sound').click();
-document.addEventListener('visibilitychange',()=>gameAudio.setVisible(!document.hidden));
-// Browsers allow music after the first tap/key. Home theme stays on the landing screen; runs use the original soundtrack.
+document.addEventListener('visibilitychange',()=>{gameAudio.setVisible(!document.hidden);if(!document.hidden&&soundOn)void gameAudio.unlock();});
+// Preload immediately and attempt autoplay. Mobile browsers may require a completed tap.
 gameAudio.menu(!displayMode);gameAudio.setVisible(!document.hidden);
-const unlockTheme=()=>{if(soundOn)void gameAudio.unlock();};
-document.addEventListener('pointerdown',unlockTheme,{once:true});document.addEventListener('keydown',unlockTheme,{once:true});
+if(soundOn&&!displayMode)void gameAudio.unlock();
+const unlockTheme=(event:Event)=>{
+  if((event.target as Element)?.closest?.('#sound,#pause-sound'))return;
+  if(soundOn&&gameAudio.needsGesture)void gameAudio.unlock();
+};
+for(const event of ['pointerdown','pointerup','touchend','keydown'])document.addEventListener(event,unlockTheme,{capture:true,passive:true});
 async function api(path:string,input?:unknown) {
   const response=await fetch(path,{method:input?'POST':'GET',headers:input?{'Content-Type':'application/json'}:undefined,body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(12000)});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not connect. Please try again.');return result;

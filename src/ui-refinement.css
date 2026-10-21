@@ -62,3 +62,7 @@ body[data-screen=playing] .game-frame::after,body[data-screen=playing] .game-fra
 #pause-overlay .eyebrow,#pause-overlay .welcome-card>p{display:none}
 .result-card #save-status{font-size:12px;line-height:1.5}
 .button:disabled{cursor:not-allowed}
+
+/* Menu previews must allow native page scrolling; only a running game owns swipes. */
+body:not([data-screen=playing]) canvas#game{touch-action:pan-y pinch-zoom}
+#sound.sound-pending{border-color:#c4ff49;color:#c4ff49;box-shadow:0 0 10px #c4ff4920}

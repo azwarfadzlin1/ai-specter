@@ -42,9 +42,9 @@ export class RunnerGame {
       if (!canvas.parentElement?.querySelector('.graphics-notice')) canvas.parentElement?.append(notice);
     });
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(canvas);
-    canvas.addEventListener('pointerdown', e => { this.touch = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointerdown', e => { if(!this.active||this.paused)return; this.touch = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointerup', e => {
-      if (!this.touch) return;
+      if (!this.touch||!this.active||this.paused){this.touch=null;return;}
       const dx = e.clientX - this.touch.x, dy = e.clientY - this.touch.y; this.touch = null;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
       if (Math.abs(dx) > Math.abs(dy)) this.input(dx < 0 ? 'left' : 'right');

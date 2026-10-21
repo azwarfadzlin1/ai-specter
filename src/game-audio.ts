@@ -44,11 +44,14 @@ export class GameAudio {
       return response.arrayBuffer();
     }){this.enabled=enabled;this.report=report;this.createContext=createContext;this.read=read;}
 
+  onStateChange:()=>void=()=>{};
+  get needsGesture(){return this.enabled&&this.context?.state!=='running';}
   // Call synchronously from the start/resume/sound button, before any network await.
   unlock() {
     try {
       if(!this.context){this.context=this.createContext();this.master=this.context.createGain();this.master.connect(this.context.destination);this.master.gain.value=this.enabled?1:0;}
-      void this.context.resume().catch(()=>{});
+      void this.context.resume().then(()=>{this.onStateChange();this.playMusic();}).catch(()=>this.onStateChange());
+      this.onStateChange();
       this.loading??=this.load();
       return this.loading;
     } catch { return Promise.resolve(); }
