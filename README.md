@@ -1,4 +1,4 @@
-# Fraud Run — Fiuu AI Spectre
+# Fiuu Run — Fiuu AI Spectre
 
 A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D office based on supplied Fiuu reference photos and an exterior video. Jump or dodge guardrails, space mines and traffic cones, collect payment tokens, and stay ahead of the crawl monster. Speed increases throughout a run, from 1× to 3.5×. Three hits end the chase. Runs have a ten-minute maximum.
 

@@ -156,7 +156,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const app = await createApp();
   const port = Number(process.env.PORT || 5173);
   app.server.listen(port, '0.0.0.0', () => {
-    console.log(`\n  FRAUD RUN / AI SPECTRE\n  Local: http://localhost:${port}`);
+    console.log(`\n  FIUU RUN / AI SPECTRE\n  Local: http://localhost:${port}`);
     for (const address of Object.values(networkInterfaces()).flat()) if (address?.family === 'IPv4' && !address.internal) console.log(`  Phone (same Wi-Fi): http://${address.address}:${port}`);
     console.log(`  Shared leaderboard: ${app.storage === 'supabase' ? 'Supabase' : 'SQLite / data/fraud-run.sqlite'}\n`);
   });

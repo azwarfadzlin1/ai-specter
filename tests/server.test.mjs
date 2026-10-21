@@ -36,7 +36,7 @@ test('shared leaderboard validates runs, makes retries idempotent, keeps persona
     const other=await start(randomUUID(),'Another phone');
     await call('/api/runs/finish',{token:other,duration:0,distance:0,coins:0});
     assert.equal((await call('/api/leaderboard')).body.players,2);
-    const page=await fetch(url+'/');assert.equal(page.status,200);assert.match(await page.text(),/Fraud Run/);
+    const page=await fetch(url+'/');assert.equal(page.status,200);assert.match(await page.text(),/Fiuu Run/);
     const model=await fetch(url+'/models/leonard/leonard.gltf');assert.equal(model.status,200);assert.match(model.headers.get('content-type'),/model\/gltf\+json/);
     const manifest=await model.json();assert.equal(manifest.asset.extras.character,'Leonard');
     const chaser=await fetch(url+'/models/crawl-monster/crawl-monster.gltf');assert.equal(chaser.status,200);
