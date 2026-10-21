@@ -22,7 +22,7 @@ import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
 import { GameAudio } from './game-audio.ts';
 import { CATCH_REVEAL_MS } from './chase.ts';
-import { ABILITIES, POWERUPS, freshRun, difficultyAt, scoreFor, speedAt, type RunState } from './rules.ts';
+import { laneCount, ABILITIES, POWERUPS, freshRun, difficultyAt, scoreFor, speedAt, type RunState } from './rules.ts';
 import { cleanPlayerName, playerNameKey } from './player-name.ts';
 
 import {icon} from './ui-icons.ts';
@@ -171,6 +171,7 @@ document.addEventListener('blocker-art',event=>{
   document.querySelectorAll<HTMLImageElement>(`[data-model-art="${kind}"]`).forEach(img=>img.src=url);
 });
 function selectRoute(route:RunMap){
+  game.canvas.setAttribute('aria-label',`${laneCount(route)}-lane runner. Use arrow keys or swipe to dodge, jump and slide.`);
   game.route=route;if(game.office)game.office.view=route;
   const map=RUN_MAPS.find(map=>map.id===route)!;
   $('#route-label').textContent=map.label;$('#selected-map-name').textContent=map.name;

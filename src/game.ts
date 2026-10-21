@@ -1,7 +1,7 @@
 import {bindSwipeControls,keyboardMove} from './runner-input.ts';
 import {friendSlot} from './friend-obstacle.ts';
 import {catchPose,CATCH_REVEAL_MS} from './chase.ts';
-import { activateAbility, requestMove, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
+import { laneCount, laneCenter, activateAbility, requestMove, freshRun, difficultyAt, jumpHeight, stepRun, MAP_HAZARDS, SLIDE_CLEARANCE, type RunState } from './rules.ts';
 import { OfficeScene } from './office-scene.ts';
 
 export interface GameHooks { update: (state: RunState) => void; end: (state: RunState) => void; event: (kind: 'hit' | 'coin' | 'coinMiss' | 'speed' | 'heart' | 'shield' | 'magnet' | 'double' | 'blocked' | 'destroyed' | 'thrown' | 'expired' | 'ability') => void; pause: () => void }
@@ -106,7 +106,7 @@ export class RunnerGame {
   }
   private project(lane: number, z: number) {
     const p = 1 / (1 + Math.max(-5, z) / 26);
-    return { x: this.width / 2 + (lane - 1) * this.width * 0.25 * p,
+    return { x: this.width / 2 + (lane - laneCenter(this.route)) * this.width * .75/laneCount(this.route) * p,
       y: this.height * 0.25 + this.height * 0.62 * p, s: p };
   }
   private draw() {
@@ -136,28 +136,30 @@ export class RunnerGame {
     const movement = this.active ? this.state.distance : this.clock*10;
     for (let i=0;i<22;i++) {
       const z = (i*9 - movement%9 + 198)%198;
-      const p = this.project(1,z), half = w*.39*p.s;
+      const p = this.project(laneCenter(this.route),z), half = w*.39*p.s;
       c.strokeStyle = '#96a2dc14'; c.beginPath(); c.moveTo(w*.5-half,p.y); c.lineTo(w*.5+half,p.y); c.stroke();
     }
-    for (const line of [-1.5,-.5,.5,1.5]) {
-      const a = this.project(line+1,180), b = this.project(line+1,-5);
-      c.strokeStyle = Math.abs(line) === 1.5 ? '#ab7aff' : '#d1e6ff28'; c.lineWidth = Math.abs(line) === 1.5 ? 2 : 1;
-      c.shadowColor = '#b57aff'; c.shadowBlur = Math.abs(line) === 1.5 ? 12 : 0;
+    const count=laneCount(this.route),center=laneCenter(this.route);
+    for (const line of Array.from({length:count+1},(_,i)=>i-count/2)) {
+      const a = this.project(line+center,180), b = this.project(line+center,-5);
+      c.strokeStyle = Math.abs(line) === count/2 ? '#ab7aff' : '#d1e6ff28'; c.lineWidth = Math.abs(line) === count/2 ? 2 : 1;
+      c.shadowColor = '#b57aff'; c.shadowBlur = Math.abs(line) === count/2 ? 12 : 0;
       c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke(); c.shadowBlur = 0;
     }
     // Roadside pylons sell the forward motion and depth.
     for (let i=0;i<10;i++) for (const side of [-1,1]) {
       const z = (i*24 - movement%24+240)%240;
-      const p = this.project(1+side*2.1,z);
+      const p = this.project(center+side*(count/2+.6),z);
       this.round(p.x-5*p.s,p.y-100*p.s,10*p.s,100*p.s,2*p.s,'#2c2942');
       this.round(p.x-2*p.s,p.y-93*p.s,4*p.s,67*p.s,2*p.s,i%2 ? '#c4ff59' : '#ad82ff');
     }
     const entities = this.active || this.state.ended ? this.state.entities.filter(e=>!(this.state.ended&&this.state.lives<=0&&e.z<14)) : [
-      { lane: 0,z: 38,kind:MAP_HAZARDS[this.route][0] }, {lane:2,z:72,kind:MAP_HAZARDS[this.route][2]}, {lane:1,z:55,kind:'coin'},
-      {lane:1,z:68,kind:'coin'}, {lane:1,z:81,kind:'coin'}, {lane:0,z:112,kind:'guardrail'}
+      { lane: 0,z: 38,kind:MAP_HAZARDS[this.route][0] }, {lane:count-1,z:72,kind:MAP_HAZARDS[this.route][2]}, {lane:center,z:55,kind:'coin'},
+      {lane:center,z:68,kind:'coin'}, {lane:center,z:81,kind:'coin'}, {lane:0,z:112,kind:'guardrail'}
     ];
     for (const e of [...entities].sort((a,b)=>b.z-a.z)) this.drawEntity(e.lane,e.z,e.kind,'id' in e?Number(e.id):0);
-    const runner = this.project(this.state.visualLane,6);
+    const runner = this.project(this.active||this.state.ended?this.state.visualLane:center,6);
+    const actorScale=Math.min(w/480,1.3)*3/count;
     const running = this.active && !this.paused;
     const bob = running ? Math.sin(this.clock*18)*3 : Math.sin(this.clock*3)*2;
     const caught=this.state.ended&&this.state.lives<=0,capture=catchPose(this.catchClock);
@@ -165,12 +167,12 @@ export class RunnerGame {
     if(caught){c.translate(runner.x,runner.y);c.rotate(capture.runnerPitch*.75);c.scale(capture.runnerScale,capture.runnerScale);c.translate(-runner.x,-runner.y);}
     if(caught&&!capture.visible)c.globalAlpha=0;
     else if (this.state.invincible > 0 && Math.floor(this.clock*12)%2) c.globalAlpha=.4;
-    if(this.state.character==='civic')this.drawCar(runner.x,runner.y,Math.min(w/480,1.3),jumpHeight(this.state.jump),this.state.slide>0);
-    else this.drawPerson(runner.x,runner.y+bob,Math.min(w/480,1.3),false,jumpHeight(this.state.jump),this.state.slide>0);
+    if(this.state.character==='civic')this.drawCar(runner.x,runner.y,actorScale,jumpHeight(this.state.jump),this.state.slide>0);
+    else this.drawPerson(runner.x,runner.y+bob,actorScale,false,jumpHeight(this.state.jump),this.state.slide>0);
     c.restore();
     if(this.state.lives<3){
       const monsterX=w*.5+(runner.x-w*.5)*.65;
-      const monsterScale=Math.min(w/480,1.3)*(.72+(3-this.state.lives)*.12);
+      const monsterScale=actorScale*(.72+(3-this.state.lives)*.12);
       const pursuerY=caught?h*.94+(runner.y+12-h*.94)*capture.lunge:h*(.98-(3-this.state.lives)*.018)+bob*.5;
       if(this.route==='racing')this.drawCar(monsterX,pursuerY,monsterScale*.8,0,false);
       else this.drawCrawlMonster(monsterX,pursuerY,monsterScale*(this.route==='office'?1:.84));
@@ -181,7 +183,7 @@ export class RunnerGame {
     c.restore();
   }
   private drawEntity(lane: number,z: number,kind: string,id=0) {
-    const {x,y,s}=this.project(lane,z), c=this.ctx, k=s*Math.min(this.width/480,1.3);
+    const {x,y,s}=this.project(lane,z), c=this.ctx, k=s*Math.min(this.width/480,1.3)*3/laneCount(this.route);
     c.save();c.translate(x,y);c.scale(k,k);if(kind!=='coin')c.scale(1.4,1.4);
     c.fillStyle='#00000040';c.beginPath();c.ellipse(0,3,28,8,0,0,Math.PI*2);c.fill();
     if(this.friendPhoto&&friendSlot({id,kind:kind as import('./rules.ts').ObstacleKind})){this.polygon([[-24,-44],[-12,-54],[32,-54],[22,-44]],'#91a3bd');this.polygon([[22,-44],[32,-54],[32,-10],[22,0]],'#586a87');c.drawImage(this.friendPhoto,-24,-44,46,44);}

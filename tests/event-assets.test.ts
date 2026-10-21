@@ -40,7 +40,7 @@ test('converted racing scenery uses supplied geometry and leaves the three runni
     for(const p of racingPlacements(name)){
       if(name==='fenceStraight')assert.ok(size.y*p.scale*(p.heightScale??1)<1.5,'track fencing must not hide the circuit');
       const halfWidth=(Math.abs(Math.cos(p.yaw))*size.x+Math.abs(Math.sin(p.yaw))*size.z)*p.scale/2;
-      assert.ok(Math.abs(p.x)-halfWidth>2.8,name+' must remain outside the play corridor');
+      assert.ok(Math.abs(p.x)-halfWidth>4.05,name+' must remain outside the play corridor');
     }
   }
 });

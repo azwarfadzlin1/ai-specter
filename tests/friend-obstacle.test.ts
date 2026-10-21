@@ -14,3 +14,9 @@ test('disabling or removing a photo restores original obstacles without changing
  friends.setPhoto({} as HTMLImageElement);assert.equal(friends.replaces(entity),true);friends.render([entity]);assert.equal(friends.group.children.length,1);assert.ok(Math.abs(friends.group.children[0].position.z+14.4)<1e-6);assert.equal(entity.z,30);
  friends.setPhoto(null);friends.render([entity]);assert.equal(friends.replaces(entity),false);assert.equal(friends.group.children.length,0);
 });
+
+test('photo obstacles follow both outer Racing lanes',()=>{
+ const friends=new FriendObstacles();friends.setPhoto({} as HTMLImageElement);
+ friends.render([{id:4,kind:'wall',lane:0,z:30},{id:8,kind:'wall',lane:4,z:30}],'racing');
+ assert.deepEqual(friends.group.children.map(node=>node.position.x),[-3.2,3.2]);
+});

@@ -3,7 +3,7 @@ export const RUN_MAPS=[
   {id:'office',name:'Fiuu HQ',tag:'THE OFFICE RUN',description:'Your familiar office. A whole new chase.',label:'FIUU HQ / OFFICE RUN',color:'#c4ff49'},
   {id:'outdoor',name:'City District',tag:'THE CITY RUN',description:'City lights, busy streets, and a clear road ahead.',label:'FIUU CITY / COMMERCIAL DISTRICT',color:'#62d9ff'},
   {id:'suburban',name:'Suburban Area',tag:'THE NEIGHBOURHOOD RUN',description:'Houses, gardens, and an open road ahead.',label:'SUBURBAN AREA / NEIGHBOURHOOD RUN',color:'#c49aff'},
-  {id:'racing',name:'Racing Track',tag:'THE CIRCUIT RUN',description:'Grandstands, pit garages, and a race to the finish.',label:'RACING TRACK / THE CIRCUIT RUN',color:'#ffad64'}
+  {id:'racing',name:'Racing Track',tag:'THE CIRCUIT RUN',description:'Five lanes, grandstands, and a race to the finish.',label:'RACING TRACK / THE CIRCUIT RUN',color:'#ffad64'}
 ] as const;
 export type RunMap=typeof RUN_MAPS[number]['id'];
 

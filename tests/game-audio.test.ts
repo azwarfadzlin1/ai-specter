@@ -24,6 +24,25 @@ function fixture(enabled=true,read=async (_url:string)=>new ArrayBuffer(1)) {
 const soundTag=(name:keyof typeof SOUND_ASSETS)=>Object.keys(SOUND_ASSETS).indexOf(name)+1;
 const taggedRead=async(url:string)=>new Uint8Array([Object.values(SOUND_ASSETS).indexOf(url as typeof SOUND_ASSETS[keyof typeof SOUND_ASSETS])+1]).buffer;
 
+test('Civic loss plays crash then ending song, with menu music held until both finish',async()=>{
+ const {audio,sources}=fixture(true,taggedRead);audio.menu();await audio.unlock();const home=sources[0].buffer;
+ audio.start();audio.finish(true,'civic');audio.completeCatch();const crash=sources.at(-1);
+ assert.equal(crash.buffer.tag,soundTag('carEnd'));audio.menu();const count=sources.length;
+ assert.ok(sources.filter(s=>s.loop).every(s=>s.stopped));
+ crash.onended();assert.equal(sources.length,count+1);const song=sources.at(-1);assert.equal(song.buffer.tag,soundTag('end'));assert.equal(song.loop,false);
+ audio.menu();assert.equal(sources.length,count+1);song.onended();assert.equal(sources.at(-1).buffer,home);assert.equal(sources.at(-1).loop,true);
+});
+
+test('mute, hidden tabs and new runs cancel a pending crash-to-song transition',async()=>{
+ for(const cancel of ['mute','hidden','restart']){
+  const {audio,sources}=fixture(true,taggedRead);await audio.unlock();audio.start();audio.finish(true,'civic');audio.completeCatch();
+  const crash=sources.at(-1);
+  if(cancel==='mute')audio.setEnabled(false);else if(cancel==='hidden')audio.setVisible(false);else audio.start();
+  const count=sources.length;crash.onended();assert.equal(sources.length,count,'cancelled crash cannot trigger a late ending song');
+  assert.equal(sources.filter(s=>s.buffer.tag===soundTag('end')).length,0);
+ }
+});
+
 test('Civic uses metal hits and its own loss cue; humans use bone cracks and the regular ending',async()=>{
  const {audio,sources}=fixture(true,taggedRead);await audio.unlock();audio.start();
  for(const character of ['leonard','james','ninja','swat']){audio.crash(character);assert.equal(sources.at(-1).buffer.tag,soundTag('bone'));}

@@ -1,6 +1,6 @@
 # Fiuu Run — Fiuu AI Spectre
 
-A mobile-first, three-lane endless runner for Fiuu Day, now with a Three.js 3D office based on supplied Fiuu reference photos and an exterior video. Jump or dodge guardrails, space mines and traffic cones, collect payment tokens, and stay ahead of the crawl monster. Speed increases throughout a run, from 1× to 3.5×. Three hits end the chase. Runs have a ten-minute maximum.
+A mobile-first endless runner for Fiuu Day, with three lanes on HQ, City and Suburban and five on Racing Track, now with a Three.js 3D office based on supplied Fiuu reference photos and an exterior video. Jump or dodge guardrails, space mines and traffic cones, collect payment tokens, and stay ahead of the crawl monster. Speed increases throughout a run, from 1× to 3.5×. Three hits end the chase. Runs have a ten-minute maximum.
 
 ## Fiuu office environment
 
@@ -227,3 +227,10 @@ All four paid characters cost 250 coins. Unowned characters display a lock badge
 City uses dark textured asphalt, cyan edge markers, streetlamps, planters and benches. The overhead barrier now has an opaque amber body, dark warning bands and a downward slide arrow within its original collision bounds. Suburban adds mailboxes, flowerbeds and warm roadside lighting. Racing adds textured asphalt and tyre lines, correct alternating red/white curbs, runoff lanes, painted grid/finish markings, crowd detail, timing boards and low transparent-cutout fencing so the circuit stays visible. The racing-kit stands and garages face inward. New scenery is instanced and recycled; roadside speed effects stay outside the lanes and respect reduced motion. HQ environment geometry is unchanged.
 
 Shield pickups use a rounded cyan badge/checkmark instead of the star, and health pickups use a pink heart. Collectibles have a ground halo and a COLLECT label. Healing has a 28% share of pickup spawns while hurt (previously 20%); full-health players never receive a heart. The existing 18-second warmup, 24–34-second pickup cadence, three-heart cap, and scoring are unchanged.
+
+
+### Five-lane Racing Track and Civic ending audio
+
+Racing Track now has five playable lanes; HQ, City and Suburban retain three. Every run starts in the middle lane. Track markings, obstacle waves, coins, power-ups, Ninja shots, photo obstacles, and the 2D fallback use the selected route’s lane count. Later patterns move the clear path by one lane at a time; mandatory action rows span all five racing lanes with one uniform jump/slide action. Racing has a wider road and camera framing to keep the outer lanes readable. Score and coin-verification formulas are unchanged.
+
+After a Civic loss, the capture sequence plays the car-crash clip, then the regular ending song. Menu music waits for both to finish. Starting another run, muting, or hiding the tab cancels the pending ending sequence; it cannot restart over a new run.

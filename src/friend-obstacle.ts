@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {SLIDE_CLEARANCE,OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS,type ObstacleKind,type Entity} from './rules.ts';
+import {SLIDE_CLEARANCE,OBSTACLE_HEIGHTS,OBSTACLE_WIDTHS,laneX,type RunMap,type ObstacleKind,type Entity} from './rules.ts';
 /** A cosmetic skin: only existing jumpable blockers, with exactly the same bounds/rules. */
 export function friendSlot(entity:Pick<Entity,'id'|'kind'>){return entity.kind!=='coin'&&!(entity.kind in SLIDE_CLEARANCE)&&Math.abs(entity.id)%4===0;}
 export function createFriendObstacle(texture:THREE.Texture,width=1.1,height=1.05){
@@ -20,13 +20,13 @@ export class FriendObstacles{
   if(image){this.texture=new THREE.Texture(image);this.texture.colorSpace=THREE.SRGBColorSpace;this.texture.needsUpdate=true;}
  }
  replaces(entity:Pick<Entity,'id'|'kind'>){return !!this.texture&&friendSlot(entity);}
- render(entities:Pick<Entity,'id'|'kind'|'lane'|'z'>[]){
+ render(entities:Pick<Entity,'id'|'kind'|'lane'|'z'>[],route:RunMap='office'){
   const visible=new Set<number>();
   for(const entity of entities){
    if(!this.replaces(entity))continue;visible.add(entity.id);let object=this.objects.get(entity.id);
    if(object&&object.userData.kind!==entity.kind){this.group.remove(object);this.objects.delete(entity.id);object=undefined;}
    if(!object){let template=this.templates.get(entity.kind);if(!template){const kind=entity.kind as Exclude<ObstacleKind,'coin'>;template=createFriendObstacle(this.texture!,OBSTACLE_WIDTHS[kind],OBSTACLE_HEIGHTS[kind]);this.templates.set(kind,template);}object=template.clone(true);object.userData.kind=entity.kind;this.objects.set(entity.id,object);this.group.add(object);}
-   object.position.set((entity.lane-1)*1.6,0,-(entity.z-6)*.6);
+   object.position.set(laneX(route,entity.lane),0,-(entity.z-6)*.6);
   }
   for(const [id,object]of this.objects)if(!visible.has(id)){this.group.remove(object);this.objects.delete(id);}
  }

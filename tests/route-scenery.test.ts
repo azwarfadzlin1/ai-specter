@@ -10,7 +10,7 @@ test('outdoor roads and roadside details recycle with bounded draw calls and no 
   assert.ok(meshes.length<35,'bounded material batches on phones');
   for(const mesh of meshes){
    const position=mesh.geometry.getAttribute('position');
-   for(let i=0;i<position.count;i++)if(position.getY(i)>.15)assert.ok(Math.abs(position.getX(i))>2.6,'scenery stays outside collision lanes');
+   for(let i=0;i<position.count;i++)if(position.getY(i)>.15)assert.ok(Math.abs(position.getX(i))>(route==='racing'?4.05:2.6),'scenery stays outside collision lanes');
   }
   const strip=meshes.find(m=>m.name==='road-strip')!,landmark=meshes.find(m=>m.name==='roadside-landmarks')!;
   scene.update(0,0,1,false,false);landmark.getMatrixAt(0,matrix);const start=matrix.clone();

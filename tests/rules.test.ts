@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED, SLIDE_CLEARANCE, DIFFICULTY_STAGES, difficultyAt, waveInterval } from '../src/rules.ts';
+import { speedAt, distanceAt, freshRun, makeWave, stepRun, avoids, scoreFor, MAX_SPEED, SLIDE_CLEARANCE, DIFFICULTY_STAGES, difficultyAt, waveInterval, laneCount, laneX, requestMove } from '../src/rules.ts';
 
 test('speed increases, caps, and distance integrates both ramp and capped speed', () => {
   assert.equal(speedAt(0),18);
@@ -9,19 +9,37 @@ test('speed increases, caps, and distance integrates both ramp and capped speed'
   assert.equal(distanceAt(10),190);
   assert.ok(Math.abs(distanceAt(226)-distanceAt(225)-MAX_SPEED)<0.001);
 });
+
+test('Racing has five centered lanes, reachable outer lanes, and physical contacts on both edges',()=>{
+ for(const route of ['office','outdoor','suburban','racing'] as const){
+  const state=freshRun(route),count=laneCount(route);assert.equal(count,route==='racing'?5:3);
+  assert.equal(laneX(route,state.lane),0);assert.equal(state.visualLane,state.lane);
+  for(let i=0;i<8;i++)requestMove(state,'right');assert.equal(state.lane,count-1);
+  for(let i=0;i<8;i++)requestMove(state,'left');assert.equal(state.lane,0);
+ }
+ for(const lane of [0,4]){
+  const state=freshRun('racing');state.spawnIn=999;state.lane=state.visualLane=lane;
+  assert.equal(Math.abs(laneX('racing',lane)),3.2);
+  state.entities=[{id:1,lane,z:6.1,kind:'coin',checked:false},{id:2,lane:4-lane,z:6.1,kind:'wall',checked:false}];
+  assert.equal(stepRun(state,.05).collected,true);assert.equal(state.coins,1);assert.equal(state.lives,3);
+  state.pickups=[{id:3,lane,z:6.1,kind:'heart'}];state.lives=2;assert.equal(stepRun(state,.05).pickup,'heart');assert.equal(state.lives,3);
+  state.entities=[{id:4,lane,z:6.1,kind:'wall',checked:false}];assert.equal(stepRun(state,.05).hit,true);assert.equal(state.lives,2);
+ }
+});
 test('every difficulty produces readable clear paths or one uniform jump/slide action',()=>{
  let seed=42;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  for(const route of ['office','outdoor','suburban','racing'] as const)for(const stage of DIFFICULTY_STAGES){
   const state=freshRun(route);state.elapsed=stage.at;
-  let reachable=new Set([0,1,2]);let lastForced=-Infinity;let offset=0;
+  const lanes=Array.from({length:laneCount(route)},(_,i)=>i);
+  let reachable=new Set(lanes);let lastForced=-Infinity;let offset=0;
   for(let waveIndex=0;waveIndex<120;waveIndex++){
    const wave=makeWave(state,random);
    const obstacles=wave.filter(e=>e.kind!=='coin'),rowZ=[...new Set(obstacles.map(e=>e.z))].sort((a,b)=>a-b);
    assert.equal(rowZ.length,stage.rows);
    for(const z of rowZ){
     const row=obstacles.filter(e=>e.z===z),blocked=new Set(row.map(e=>e.lane));
-    const candidates=[0,1,2].filter(lane=>[...reachable].some(previous=>Math.abs(lane-previous)<=(stage.level<3?2:1)));
-    if(blocked.size===3){
+    const candidates=lanes.filter(lane=>[...reachable].some(previous=>Math.abs(lane-previous)<=(stage.level<3?lanes.length-1:1)));
+    if(blocked.size===lanes.length){
      assert.equal(new Set(row.map(e=>e.kind)).size,1,'mandatory rows cannot mix jump and slide requirements');
      assert.ok(avoids(row[0].kind,.45,0)||avoids(row[0].kind,0,.5));
      const approximateTime=offset+(z-125)/speedAt(state.elapsed);

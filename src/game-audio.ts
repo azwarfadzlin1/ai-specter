@@ -30,6 +30,8 @@ export class GameAudio {
   private crashVoices=new Set<AudioBufferSourceNode>();
   private endPending=false;
   private endSound:Sound='end';
+  private ending=false;
+  private endingSerial=0;
   private offset=0;
   private startedAt=0;
   private coinStreak=0;
@@ -94,8 +96,15 @@ export class GameAudio {
   pause(){this.stopEffects();this.resetCoinStreak();if(this.phase!=='running')return;this.phase='paused';this.pauseMusic();}
   resume(){if(this.phase!=='paused')return;void this.unlock();this.phase='running';this.playMusic();}
   end(allowCrashTail=false){this.endPending=false;this.phase='idle';this.pauseMusic();this.offset=0;this.resetCoinStreak();this.stopEffects(allowCrashTail);}
-  finish(deferEnd=false,character?:string){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.endSound=deferEnd&&character==='civic'&&this.buffers.has('carEnd')?'carEnd':'end';this.endPending=deferEnd;if(!deferEnd)this.effect(this.endSound,.65);}
-  completeCatch(){if(!this.endPending)return;this.endPending=false;this.effect(this.endSound,.65);}
+  finish(deferEnd=false,character?:string){if(this.phase!=='running'&&this.phase!=='paused')return;this.end(true);this.endSound=deferEnd&&character==='civic'&&this.buffers.has('carEnd')?'carEnd':'end';this.endPending=deferEnd;if(!deferEnd)this.playEnding();}
+  completeCatch(){if(!this.endPending)return;this.endPending=false;this.playEnding();}
+  private playEnding(){
+    if(this.endSound!=='carEnd'){this.effect('end',.65);return;}
+    this.ending=true;const serial=++this.endingSerial;
+    const done=()=>{if(serial!==this.endingSerial)return;this.ending=false;this.playMusic();};
+    const song=()=>{if(serial!==this.endingSerial)return;if(!this.effect('end',.65,1,done))done();};
+    if(!this.effect('carEnd',.65,1,song))song();
+  }
   /** Uploaded character cues with short synthesised fallbacks and feedback. */
   power(kind:string,character?:string){
     if(!this.enabled||!this.visible||this.phase!=='running'||!this.context||!this.master)return;
@@ -117,6 +126,7 @@ export class GameAudio {
   }
   private resetCoinStreak(){this.coinStreak=0;this.lastCoin=-Infinity;}
   private playMusic(){
+    if(this.ending)return; // Let the crash, then ending song finish before menu music.
     const kind=this.phase==='running'?'music':this.phase==='menu'?'home':null;
     if(!kind){this.pauseMusic();return;}
     if(kind!==this.musicKind){this.pauseMusic();this.offset=0;this.musicKind=kind;}
@@ -134,15 +144,16 @@ export class GameAudio {
     this.offset+=this.context.currentTime-this.startedAt;
     this.music.stop();this.music=null;
   }
-  private effect(name:Sound,volume:number,rate=1){
+  private effect(name:Sound,volume:number,rate=1,onFinished?:()=>void){
     const buffer=this.buffers.get(name);
     if(!this.enabled||!this.visible||!buffer||!this.context)return;
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=volume;source.connect(gain);gain.connect(this.master!);
     this.voices.add(source);
     if(name==='crash'||name==='metal'||name==='bone')this.crashVoices.add(source);
-    source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();};
+    source.onended=()=>{this.voices.delete(source);this.crashVoices.delete(source);source.disconnect();gain.disconnect();onFinished?.();};
     if(name==='shuriken')source.start(0,0,Math.min(.8,buffer.duration));else source.start();
+    return source;
   }
-  private stopEffects(allowCrashTail=false){for(const voice of this.synthVoices){try{voice.stop();}catch{}}this.synthVoices.clear();for(const voice of this.voices){if(allowCrashTail&&this.crashVoices.has(voice))continue;voice.stop();this.voices.delete(voice);}}
+  private stopEffects(allowCrashTail=false){this.ending=false;this.endingSerial++;for(const voice of this.synthVoices){try{voice.stop();}catch{}}this.synthVoices.clear();for(const voice of this.voices){if(allowCrashTail&&this.crashVoices.has(voice))continue;voice.stop();this.voices.delete(voice);}}
 }

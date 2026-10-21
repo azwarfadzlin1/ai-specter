@@ -5,7 +5,7 @@ import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import {characterAsset} from './character-assets.ts';
 import type {CharacterId} from './character-catalog.ts';
 import {loadRacingEnvironment} from './racing-scene.ts';
-import {MAP_HAZARDS} from './rules.ts';
+import {MAP_HAZARDS,laneCount,laneCenter,laneX} from './rules.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -23,7 +23,6 @@ import type {RunMap} from './map-carousel.ts';
 const SECTION_LENGTH = 8;
 const SECTION_COUNT = 15;
 const WORLD_SCALE = 0.6;
-const LANE_WIDTH = 1.6;
 type Material = THREE.Material;
 type Vector = [number, number, number];
 
@@ -917,28 +916,30 @@ export class OfficeScene {
           signs.instanceMatrix.needsUpdate = true;
         }
 
+      const center=laneCenter(this.view);
+      const visualLane=active||state.ended?state.visualLane:center;
       const actual = this.preview
         ? []
         : active || state.ended
         ? state.entities.filter(e=>!(state.ended&&state.lives<=0&&e.z<14))
         : [
             { id: -4, lane: 0, z: 30, kind: MAP_HAZARDS[this.view][0], checked: false },
-            { id: -2, lane: 2, z: 54, kind: MAP_HAZARDS[this.view][1], checked: false },
+            { id: -2, lane: laneCount(this.view)-1, z: 54, kind: MAP_HAZARDS[this.view][1], checked: false },
             { id: -3, lane: 0, z: 72, kind: MAP_HAZARDS[this.view][2], checked: false },
-            ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: 1, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
+            ...Array.from({ length: 6 }, (_, i) => ({ id: -10 - i, lane: center, z: 25 + i * 7, kind: 'coin' as const, checked: false }))
           ];
 
-      this.friends.group.visible=!this.preview;this.friends.render(actual);
+      this.friends.group.visible=!this.preview;this.friends.render(actual,this.view);
       const visible = new Set<number>();
       let coinCount = 0;
-      const runnerWorldX = (state.visualLane - 1) * LANE_WIDTH;
+      const runnerWorldX = laneX(this.view,visualLane);
 
       for (const entity of actual) {
         if (entity.kind === 'coin') {
           if (coinCount >= 256) continue;
           const coinZ = -(entity.z - 6) * WORLD_SCALE;
           const pull=state.magnet>0&&!entity.checked&&Math.abs(entity.lane-state.visualLane)<=1.15?Math.max(0,1-Math.max(0,entity.z-22)/12):0;
-          const coinX = ((entity.lane+(state.visualLane-entity.lane)*pull)-1)*LANE_WIDTH;
+          const coinX = laneX(this.view,entity.lane+(visualLane-entity.lane)*pull);
           const posY = 0.75 + Math.sin(clock * 5 + entity.id) * 0.04;
 
           this.transform.position.set(coinX, posY, coinZ);
@@ -961,7 +962,7 @@ export class OfficeScene {
           this.objects.set(entity.id, object);
           this.actors.add(object);
         }
-        object.position.set((entity.lane - 1) * LANE_WIDTH, 0, -(entity.z - 6) * WORLD_SCALE);
+        object.position.set(laneX(this.view,entity.lane), 0, -(entity.z - 6) * WORLD_SCALE);
       }
 
       for (const [id, object] of this.objects)
@@ -1070,13 +1071,13 @@ export class OfficeScene {
 
       // Subway Surfers Dynamic Follow Camera with Speed FOV
       const bob = moving ? Math.sin(clock * 9) * 0.015 : 0;
-      const targetCamX = (state.visualLane - 1) * (LANE_WIDTH * 0.72) + (caught?1.25*capture.lunge:0) + (shake ? Math.sin(clock * 90) * shake * 0.15 : 0);
+      const targetCamX = laneX(this.view,visualLane)*.72 + (caught?1.25*capture.lunge:0) + (shake ? Math.sin(clock * 90) * shake * 0.15 : 0);
       this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, 0.16);
 
       const targetCamY = caught?3.12-.45*capture.lunge:isSlide ? 2.5 + bob : 3.12 + jumpVal * 0.35 + bob;
       this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetCamY, 0.18);
 
-      const baseDistance = Math.max(7.2, 2.35 / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect));
+      const baseDistance = Math.max(7.2, (this.view==='racing'?4.15:2.35) / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect));
       this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, baseDistance-(caught?.8*capture.lunge:0), 0.1);
 
       // Speed FOV scaling (gives peripheral rush as game accelerates)
@@ -1089,12 +1090,12 @@ export class OfficeScene {
       this.camera.rotation.z = THREE.MathUtils.lerp(this.camera.rotation.z, targetRoll, 0.14);
 
       // LookAt target follows player's path
-      const lookAtX = (state.visualLane - 1) * (LANE_WIDTH * 0.8);
+      const lookAtX = laneX(this.view,visualLane)*.8;
       const lookAtY = caught?1.35-.65*capture.lunge:1.35 + jumpVal * 0.15;
       this.camera.lookAt(lookAtX, lookAtY, caught?-14+13*capture.lunge:-14);
 
       if (this.preview) {
-        this.camera.position.set(0.2, 2.4, 6);
+        this.camera.position.set(0.2, this.view==='racing'?3:2.4, this.view==='racing'?9:6);
         this.camera.lookAt(0, 1.9, -25);
         this.camera.rotation.z = 0;
       }

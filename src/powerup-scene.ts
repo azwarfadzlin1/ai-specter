@@ -3,7 +3,7 @@ import {createHeartModel} from './heart-model.ts';
 import {RunnerAura} from './runner-aura.ts';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {POWERUPS,type PowerupKind,type RunState} from './rules.ts';
+import {POWERUPS,laneX,type PowerupKind,type RunState} from './rules.ts';
 const COLORS={heart:'#ff79a8',shield:'#54dbff',magnet:'#56e7ff',double:'#ffce52'};
 const MODELS={double:'/models/powerup/mystery-block-mobile.glb'};
 function label(text:string,color:string){
@@ -50,12 +50,12 @@ export class PowerupScene{
       visible.add(item.id);let object=this.items.get(item.id);
       if(object&&object.userData.kind!==item.kind){this.group.remove(object);this.items.delete(item.id);object=undefined;}
       if(!object){object=this.templates.get(item.kind)!.clone(true);object.userData.kind=item.kind;this.items.set(item.id,object);this.group.add(object);}
-      object.position.set((item.lane-1)*1.6,.85+(this.reducedMotion.matches?0:Math.sin(clock*3)*.08),-(item.z-6)*.6);
+      object.position.set(laneX(state.route,item.lane),.85+(this.reducedMotion.matches?0:Math.sin(clock*3)*.08),-(item.z-6)*.6);
       const model=object.getObjectByName('pickup-body');if(model)model.rotation.y=this.reducedMotion.matches?0:item.kind==='double'?clock*1.2:Math.sin(clock*1.8)*.25;
     }
     for(const [id,item] of this.items)if(!visible.has(id)){this.group.remove(item);this.items.delete(id);}
     this.aura.render(state,clock,runner);
-    for(let i=0;i<this.shots.length;i++){const shot=state.shots[i],mesh=this.shots[i];mesh.visible=!!shot;if(shot){mesh.position.set((shot.lane-1)*1.6,shot.height??1,-(shot.z-6)*.6);mesh.rotation.z=clock*30;}}
+    for(let i=0;i<this.shots.length;i++){const shot=state.shots[i],mesh=this.shots[i];mesh.visible=!!shot;if(shot){mesh.position.set(laneX(state.route,shot.lane),shot.height??1,-(shot.z-6)*.6);mesh.rotation.z=clock*30;}}
     const ghost=active&&state.ghost>0;
     if(ghost!==this.ghost){this.ghost=ghost;runner.traverse(object=>{
       if(!(object instanceof THREE.Mesh))return;

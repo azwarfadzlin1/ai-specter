@@ -10,7 +10,7 @@ Fiuu event participants playing a short competitive runner on phones or desktop,
 
 ## Product Purpose
 
-Let participants join, play a three-lane chase, collect Fiuu coins, unlock characters, and compete by their best saved score.
+Let participants join, play a three- or five-lane chase, collect Fiuu coins, unlock characters, and compete by their best saved score.
 
 ## Brand Personality
 
