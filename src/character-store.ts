@@ -7,9 +7,9 @@ export class CharacterStore {
   private profile:StoreProfile|null=null;
   private busy=false;
   private loadedName='';
-  constructor(private request:(path:string,input?:unknown)=>Promise<any>,private onName:(name:string)=>void,private onEquip:(id:CharacterId)=>Promise<boolean>){
+  constructor(private request:(path:string,input?:unknown)=>Promise<any>,private onName:(name:string)=>void,private onEquip:(id:CharacterId)=>Promise<boolean>,private onHome:()=>void=()=>{}){
     this.dialog=document.createElement('dialog');this.dialog.id='store-dialog';
-    this.dialog.innerHTML=`<button type="button" class="dialog-close icon-button" aria-label="Close character store">×</button>
+    this.dialog.innerHTML=`<div class="dialog-toolbar"><span>RUNNER STORE</span><div class="dialog-toolbar-actions"><button type="button" class="dialog-home" aria-label="Go to home">⌂ HOME</button><button type="button" class="dialog-close" aria-label="Close character store"><span aria-hidden="true">×</span> CLOSE</button></div></div>
       <div class="eyebrow">RUN. COLLECT. UNLOCK.</div><h2>THE RUNNER STORE</h2>
       <p>Spend the coins from your saved runs. Each runner has a special ability. Pick your play style.</p>
       <form class="store-name-form"><label for="store-name">YOUR RUNNER NAME</label><input id="store-name" minlength="2" maxlength="18" required autocomplete="nickname" placeholder="Enter your runner name"/><button class="button subtle small" type="submit">LOAD RUNNER →</button></form>
@@ -18,6 +18,7 @@ export class CharacterStore {
       <p class="store-status" role="status" aria-live="polite"></p><p class="dialog-note">Use the same name on your phone or laptop to keep your coins and characters. Coins are added after a run saves successfully.</p>`;
     document.body.append(this.dialog);this.name=this.dialog.querySelector('input')!;
     this.dialog.querySelector<HTMLButtonElement>('.dialog-close')!.onclick=()=>this.dialog.close();
+    this.dialog.querySelector<HTMLButtonElement>('.dialog-home')!.onclick=()=>{this.dialog.close();this.onHome();};
     this.dialog.querySelector('form')!.onsubmit=e=>{e.preventDefault();void this.load();};
     this.dialog.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach(b=>{
       const prepare=()=>void characterAsset(b.dataset.buy as CharacterId).catch(()=>{});
@@ -28,7 +29,7 @@ export class CharacterStore {
     this.dialog.addEventListener('click',e=>{if(e.target===this.dialog){const r=this.dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)this.dialog.close();}});
   }
   open(name:string){
-    this.name.value=name;this.profile=null;this.loadedName='';this.status('');this.draw();this.dialog.showModal();
+    this.name.value=name;this.profile=null;this.loadedName='';this.status('');this.draw();this.dialog.showModal();this.dialog.scrollTop=0;this.dialog.querySelector<HTMLButtonElement>('.dialog-close')!.focus({preventScroll:true});
     if(name.trim().length>=2)void this.load();
 
   }

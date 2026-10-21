@@ -15,7 +15,11 @@ export const BLOCKER_ASSETS = {
 } as const;
 export type BlockerModel = keyof typeof BLOCKER_ASSETS;
 
+// The fish and bullet exports face -X; players approach from +Z. Boo already faces +Z.
+export const BLOCKER_YAWS:Partial<Record<BlockerModel,number>>={cheep:Math.PI/2,bullet:Math.PI/2};
+
 export function prepareBlocker(model: THREE.Group, kind: BlockerModel) {
+  model.rotation.y+=BLOCKER_YAWS[kind]||0;
   model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model,true), size=bounds.getSize(new THREE.Vector3()), centre=bounds.getCenter(new THREE.Vector3());
   if(size.x<=0||size.y<=0)throw new Error('Empty obstacle model');

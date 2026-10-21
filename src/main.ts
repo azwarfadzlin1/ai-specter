@@ -9,6 +9,7 @@ import './responsive.css';
 import './map-carousel.css';
 import './arcade-menu.css';
 import './menu-polish.css';
+import './navigation-polish.css';
 import {MapCarousel,RUN_MAPS,type RunMap} from './map-carousel.ts';
 import QRCode from 'qrcode';
 import { RunnerGame } from './game.ts';
@@ -58,12 +59,12 @@ document.querySelector('#app')!.innerHTML = `
       <div class="best-card"><span>YOUR PERSONAL BEST</span><strong id="personal-best">${format(best)}<small>PTS</small></strong></div>
     </section>
     <section class="game-section" aria-label="Fraud Run game">
-      <div class="game-topline"><button id="arcade-home" aria-label="Back to arcade">← ARCADE</button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
+      <div class="game-topline"><button id="arcade-home" aria-label="Go to home">⌂ HOME</button><span><i></i> <span id="route-label">FIUU HQ / OFFICE RUN</span></span><span>3D RUNNER <span class="purple">/ 01</span></span></div>
       <div class="game-frame">
         <div class="mobile-game-brand"><span>fiuu·</span><strong>FRAUD <em>RUN.</em></strong></div><canvas id="game" aria-label="Three-lane runner. Use arrow keys or swipe to dodge, jump and slide." tabindex="0"></canvas>
         <section id="map-picker" hidden></section><div class="launch-strip"><span>YOUR OFFICE. A WHOLE NEW CHASE.</span><button id="enter-game" class="button primary">LET’S RUN ${icon('arrow')}</button><small>NO DOWNLOAD. JUST RUN.</small></div><div class="hud" id="hud"><div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div><div class="hud-coins"><span class="coin-symbol">ƒ</span><strong id="coins">0</strong></div><button class="icon-button" id="pause" aria-label="Pause game" hidden>${icon('pause')}</button></div>
         <div class="speed-hud"><span>${icon('bolt')}<strong id="speed">1.0×</strong> SPEED</span><small class="difficulty-label" id="difficulty">LV 1 · WARMUP</small><div class="speed-track"><i id="speed-fill"></i></div></div>
-        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-ability" id="setup-ability">Leonard · Second Wind: restore one heart, once per run. Space / ability button.</p><p class="powerup-guide">COLLECT: Mushroom ♥ heals · Star shields · Blue ? attracts coins · Gold ? doubles coins. Timed items refresh when collected again.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
+        <div class="overlay" id="welcome"><div class="welcome-card"><button type="button" class="selected-map-chip" id="change-map" aria-label="Change selected map"><img id="selected-map-image" alt=""/><span><small>YOUR SELECTED MAP</small><strong id="selected-map-name">Fiuu HQ</strong></span><b>CHANGE ↗</b></button><div class="game-badge">${icon('shield')}</div><div class="eyebrow">READY, RUNNER?</div><h2>ENTER THE<br><em>CHASE.</em></h2><p>Collect tokens. Jump, slide, or change lanes.<br>Three hits and the monster catches you.</p><p class="setup-ability" id="setup-ability">Leonard · Second Wind: restore one heart, once per run. Space / ability button.</p><p class="powerup-guide">COLLECT: Mushroom ♥ heals · Star shields · Magnet 🧲 attracts coins · Gold ? doubles coins. Timed items refresh when collected again.</p><p class="setup-hazards" id="setup-hazards"></p><form id="start-form"><label for="nickname">YOUR RUNNER NAME</label><input id="nickname" name="nickname" maxlength="18" minlength="2" required placeholder="Enter your nickname" autocomplete="nickname"/><button class="button primary" id="start" type="submit">LET’S RUN ${icon('arrow')}</button></form><button type="button" class="button subtle setup-action store-open" id="store-setup">COIN STORE · CHANGE CHARACTER →</button><button type="button" class="button subtle setup-action" id="setup-back">← Back to map selection</button><div class="form-error" id="start-error" role="status"></div></div></div>
         <div class="overlay" id="pause-overlay" hidden><div class="welcome-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Office on pause.</h2><p>Your run is waiting right here.</p><button class="button primary" id="resume">BACK TO THE CHASE ${icon('play')}</button><button class="button subtle" id="quit">End this run</button><button class="avatar-link" id="pause-sound">Mute sound</button></div></div>
         <div class="overlay" id="result" hidden><div class="welcome-card result-card"><div class="game-badge">${icon('trophy')}</div><div class="eyebrow" id="result-eyebrow">THE MONSTER CAUGHT YOU</div><h2 id="result-title">What a run.</h2><div class="final-score" id="final-score">0</div><span class="score-label">TOTAL POINTS</span><div class="result-stats"><div><strong id="final-distance">0m</strong><span>DISTANCE</span></div><div><strong id="final-coins">0</strong><span>TOKENS</span></div><div><strong id="final-speed">1.0×</strong><span>TOP SPEED</span></div></div><p id="save-status" role="status">Saving your run…</p><button class="button subtle small" id="retry-save" hidden>Retry saving score</button><button class="button primary" id="again">ONE MORE RUN ${icon('arrow')}</button><button type="button" class="button subtle setup-action store-open" id="store-result">SPEND YOUR COINS →</button><button class="button subtle setup-action" id="change-runner">Change runner</button><button type="button" class="button subtle setup-action" id="result-home">← GO TO HOME</button></div></div>
         <div class="powerup-hud" id="powerup-hud" aria-label="Active power-ups"></div><button type="button" id="ability" class="ability-button" aria-label="Use character ability"><strong id="ability-name">Second Wind</strong><span id="ability-status">SPACE · READY</span></button><div class="game-toast" id="game-toast" aria-live="polite"></div>
@@ -80,7 +81,7 @@ document.querySelector('#app')!.innerHTML = `
     </aside>
   </main>
   <footer><span>BUILT FOR THE FIUUTURE.</span><span>FIUU DAY <i>✳</i> AI SPECTRE 2026</span><span>CREATE. PLAY. COMPETE.</span></footer>
-  <dialog id="join-dialog"><button class="dialog-close icon-button" data-close aria-label="Close">${icon('close')}</button><div class="eyebrow">TAKE THE CHASE WITH YOU</div><h2>Scan. Run. Repeat.</h2><p id="join-description">Connect your phone to the same Wi-Fi as this computer, then scan.</p><canvas id="join-qr"></canvas><label for="join-url">GAME ADDRESS</label><input id="join-url" readonly/><button class="button primary" id="copy-url">COPY GAME LINK ${icon('qr')}</button><p class="dialog-note">For access over mobile data, the game needs public hosting. Office Wi-Fi may block connections between devices.</p></dialog>
+  <dialog id="join-dialog"><div class="dialog-toolbar"><span>PLAY ON YOUR PHONE</span><button type="button" class="dialog-close" data-close aria-label="Close phone link">${icon('close')} CLOSE</button></div><div class="eyebrow">TAKE THE CHASE WITH YOU</div><h2>Scan. Run. Repeat.</h2><p id="join-description">Connect your phone to the same Wi-Fi as this computer, then scan.</p><canvas id="join-qr"></canvas><label for="join-url">GAME ADDRESS</label><input id="join-url" readonly/><button class="button primary" id="copy-url">COPY GAME LINK ${icon('qr')}</button><p class="dialog-note">For access over mobile data, the game needs public hosting. Office Wi-Fi may block connections between devices.</p></dialog>
 
 `;
 
@@ -126,8 +127,8 @@ function setScreen(next: 'landing' | 'maps' | 'setup' | 'playing') {
   if(game.office)game.office.attract=next==='landing'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(game.office&&next!=='playing'){game.office.preview=next==='maps';game.office.view=game.route;}
   $('#map-picker').hidden=next!=='maps';
-  $('#arcade-home').textContent=next==='setup'?'← MAPS':'← ARCADE';
-  $('#arcade-home').setAttribute('aria-label',next==='setup'?'Back to map selection':'Back to arcade');
+  $('#arcade-home').textContent=next==='setup'?'← MAPS':'⌂ HOME';
+  $('#arcade-home').setAttribute('aria-label',next==='setup'?'Back to map selection':'Go to home');
   if(next==='maps'){
     $('#welcome').hidden=true;$('#result').hidden=true;mapCarousel.show(game.route);
     void loadMapPreview('office');void loadMapPreview('outdoor',game.office?.cityReady);void loadMapPreview('suburban',game.office?.suburbanReady);void loadMapPreview('racing',game.office?.racingReady);
@@ -204,7 +205,7 @@ async function applyCharacter(id:CharacterId){
 }
 const characterStore=new CharacterStore(api,name=>{
   nickname=cleanPlayerName(name);$<HTMLInputElement>('#nickname').value=nickname;storage.set('fraudrun:name',nickname);void loadPersonalBest();
-},applyCharacter);
+},applyCharacter,backToArcade);
 function openStore(){
   if(game.active||joining||saving)return;
   if(finishing){toast('Save this run before spending your coins.');return;}
@@ -311,7 +312,7 @@ async function openJoin() {
   const url=config.public?config.joinUrl:['localhost','127.0.0.1'].includes(location.hostname)?config.joinUrl:location.origin;
   $<HTMLInputElement>('#join-url').value=url;
   $('#join-description').textContent=config.public?'Open your camera and scan to join the chase.':'Connect your phone to the same Wi-Fi as this computer, then scan.';
-  $<HTMLDialogElement>('#join-dialog').showModal();await QRCode.toCanvas($<HTMLCanvasElement>('#join-qr'),url,{width:220,margin:2,color:{dark:'#121622',light:'#ffffff'}});
+  $<HTMLDialogElement>('#join-dialog').showModal();$('#join-dialog').scrollTop=0;await QRCode.toCanvas($<HTMLCanvasElement>('#join-qr'),url,{width:220,margin:2,color:{dark:'#121622',light:'#ffffff'}});
 }
 $('#join-top').onclick=()=>void openJoin();$('#join-card').onclick=()=>void openJoin();
 $('#copy-url').onclick=async()=>{const input=$<HTMLInputElement>('#join-url');try{await navigator.clipboard.writeText(input.value);$('#copy-url').textContent='LINK COPIED';}catch{input.focus();input.select();$('#copy-url').textContent='SELECTED — COPY THE LINK';}setTimeout(()=>$('#copy-url').innerHTML=`COPY GAME LINK ${icon('qr')}`,2500);};

@@ -50,7 +50,7 @@ test('shuriken fires three shots, destroys only obstacles in the shot lane and p
 });
 test('power-up spawning leaves obstacles unchanged and places items ahead of a clear coin lane',()=>{
  const seen=new Set<string>();for(const r of [.01,.25,.5,.9]){
-  const state=run();state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>r);
+  const state=run();state.spawnIn=0;state.pickupIn=0;state.pickupsSinceMagnet=0;stepRun(state,.01,()=>r);
   assert.equal(state.pickups.length,1);const item=state.pickups[0];seen.add(item.kind);
   assert.ok(state.entities.some(e=>e.kind==='coin'&&e.lane===item.lane&&Math.abs(e.z-item.z-10)<.001));
   assert.ok(!state.entities.some(e=>e.kind!=='coin'&&e.lane===item.lane&&Math.abs(e.z-item.z)<8));
@@ -77,4 +77,15 @@ test('shuriken launch from the runner height when jumping or sliding',()=>{
  const jumping=run('ninja');jumping.jump=.5;activateAbility(jumping);stepRun(jumping,.05);
  assert.ok((jumping.shots[0].height??0)>2.5);
  const sliding=run('ninja');sliding.slide=.6;activateAbility(sliding);stepRun(sliding,.05);assert.equal(sliding.shots[0].height,.55);
+});
+
+
+test('magnet appears early in every run and never disappears from the pickup rotation',()=>{
+ const state=freshRun();state.invincible=999;let firstTime=0;
+ for(let i=0;i<1000;i++){stepRun(state,.05,()=>.01);if(state.pickups.length){firstTime=state.elapsed;break;}}
+ assert.ok(firstTime>0&&firstTime<4,'first magnet should be visible in the opening seconds');assert.equal(state.pickups[0].kind,'magnet');
+ const sequence=['magnet'];
+ for(let i=0;i<12;i++){state.spawnIn=0;state.pickupIn=0;const id=state.nextId;stepRun(state,.01,()=>.01);sequence.push(state.pickups.find(p=>p.id>=id)!.kind);}
+ let gap=0;for(const kind of sequence){gap=kind==='magnet'?0:gap+1;assert.ok(gap<=3,'at most three other pickups can appear between magnets');}
+ assert.equal(freshRun().pickupsSinceMagnet,3);
 });
