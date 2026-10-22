@@ -102,3 +102,16 @@ test('healing pickups only enter the rotation when health is missing',()=>{
  const state=run();state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.01);assert.notEqual(state.pickups[0].kind,'heart');
  state.pickups=[];state.lives=2;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.01);assert.equal(state.pickups[0].kind,'heart');
 });
+
+test('every map and character offers healing by the second injured pickup opportunity without increasing pickup frequency',()=>{
+ for(const route of ['office','outdoor','suburban','racing'] as const)for(const character of ['leonard','james','ninja','swat','civic'] as const){
+  const state=freshRun(route,character);state.lives=2;state.invincible=999;let lastId=-1;const offered:{kind:string;at:number}[]=[];
+  for(let i=0;i<1500;i++){stepRun(state,.05,()=>.9);const item=state.pickups.at(-1);if(item&&item.id!==lastId){offered.push({kind:item.kind,at:state.elapsed});lastId=item.id;}if(offered.length===2)break;}
+  assert.equal(offered.length,2,route+' '+character);assert.equal(offered[0].kind,'double');assert.equal(offered[1].kind,'heart');assert.ok(offered[0].at>=18);assert.ok(offered[1].at-offered[0].at>=24);assert.ok(offered[1].at<60);const heart=state.pickups.find(p=>p.kind==='heart')!;state.entities=[];state.spawnIn=999;state.pickups=[{...heart,lane:state.lane,z:6.1}];state.visualLane=state.lane;state.jump=state.slide=0;assert.equal(stepRun(state,.05).pickup,'heart');assert.equal(state.lives,3);stepRun(state,.05);assert.equal(state.lives,3);
+ }
+});
+test('critical health prioritizes the next normal pickup; full health resets the healing guarantee',()=>{
+ const state=freshRun();state.lives=1;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.9);assert.equal(state.pickups[0].kind,'heart');assert.equal(state.healingSkips,0);
+ state.pickups=[];state.lives=2;state.healingSkips=1;state.lives=3;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.9);assert.equal(state.pickups[0].kind,'double');assert.equal(state.healingSkips,0);
+ state.pickups=[];state.lives=2;state.spawnIn=0;state.pickupIn=0;stepRun(state,.01,()=>.9);assert.equal(state.pickups[0].kind,'double');assert.equal(state.healingSkips,1);assert.equal(freshRun().healingSkips,0);
+});

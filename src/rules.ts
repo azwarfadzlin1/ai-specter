@@ -38,11 +38,11 @@ export const ABILITIES={
   civic:{name:'Pit Stop',description:'Repair one heart · once per run',cooldown:0}
 } as const;
 export type PowerupKind='heart'|'shield'|'magnet'|'double';
-export const POWERUPS={heart:{name:'HEART',duration:0},shield:{name:'SHIELD',duration:12},magnet:{name:'COIN MAGNET',duration:8},double:{name:'DOUBLE COINS',duration:8}} as const;
+export const POWERUPS={heart:{name:'+1 HEART',duration:0},shield:{name:'SHIELD',duration:12},magnet:{name:'COIN MAGNET',duration:8},double:{name:'DOUBLE COINS',duration:8}} as const;
 /** A modest recovery boost: 28% instead of 20%, at the existing pickup cadence. */
-export function pickupKind(lives:number,roll:number):PowerupKind{
+export function pickupKind(lives:number,roll:number,healingSkips=0):PowerupKind{
   const r=Math.max(0,Math.min(.999,roll));
-  if(lives<3&&r<.28)return 'heart';
+  if(lives<3&&(lives===1||healingSkips>=1||r<.28))return 'heart';
   if(r<.4)return 'shield';
   return r<.7?'magnet':'double';
 }
@@ -53,7 +53,7 @@ export interface RunState {
   route:RunMap; lastSafeLane:number; waveCount:number; elapsed: number; distance: number; coins: number; lives: number; lane: number;
   visualLane: number; jump: number; slide: number; jumpBuffer:number; moveSerial:number; invincible: number;
   character:RunnerCharacter; cooldown:number; abilityUsed:boolean; ghost:number; armour:boolean;
-  shield:number; magnet:number; double:number; pickups:Pickup[]; pickupIn:number;
+  shield:number; magnet:number; double:number; pickups:Pickup[]; pickupIn:number; healingSkips:number;
   shots:Shot[]; throwsLeft:number; throwIn:number; effectFlash:number;
   entities: Entity[]; spawnIn: number; nextId: number; ended: boolean;
 }
@@ -67,7 +67,7 @@ export function scoreFor(distance: number, coins: number) { return Math.floor(di
 export function freshRun(route:RunMap='office',character:RunnerCharacter='leonard'): RunState {
   const center=laneCenter(route);
   return { route, lastSafeLane:center, waveCount:0, elapsed: 0, distance: 0, coins: 0, lives: 3, lane: center, visualLane: center,
-    character,cooldown:0,abilityUsed:false,ghost:0,armour:character==='swat',shield:0,magnet:0,double:0,pickups:[],pickupIn:18,shots:[],throwsLeft:0,throwIn:0,effectFlash:0,
+    character,cooldown:0,abilityUsed:false,ghost:0,armour:character==='swat',shield:0,magnet:0,double:0,pickups:[],pickupIn:18,healingSkips:0,shots:[],throwsLeft:0,throwIn:0,effectFlash:0,
     jump: 0, slide: 0, jumpBuffer:0, moveSerial:0, invincible: 0, entities: [], spawnIn: 0.8, nextId: 0, ended: false };
 }
 export const JUMP_CLOCK=.9,SLIDE_CLOCK=.75;
@@ -160,6 +160,7 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
     if(before>0&&state[key]===0&&['ghost','shield','magnet','double'].includes(key))events.expired=true;
   }
   if(state.character==='swat'&&!state.armour&&state.cooldown===0)state.armour=true;
+  if(state.lives>=3)state.healingSkips=0;
   state.spawnIn -= dt;state.pickupIn-=dt;
   if (state.spawnIn <= 0) {
     const wave=makeWave(state, random);state.entities.push(...wave);
@@ -169,7 +170,10 @@ export function stepRun(state: RunState, dt: number, random = Math.random):RunEv
       const coin=wave.find(e=>e.kind==='coin');
       if(coin){
         const r=Math.max(0,Math.min(.999,random()));
-        const kind=pickupKind(state.lives,r);
+        // Prioritize critical health, or offer healing after one injured non-healing slot.
+        // Existing warmup, spacing and clear-lane placement stay unchanged.
+        const kind=pickupKind(state.lives,r,state.healingSkips);
+        state.healingSkips=state.lives<3&&kind!=='heart'?state.healingSkips+1:0;
         state.pickups.push({id:state.nextId++,lane:coin.lane,z:coin.z-10,kind});
         state.pickupIn=24+random()*10;
       }
