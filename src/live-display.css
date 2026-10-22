@@ -7,4 +7,30 @@ main{max-width:1920px;margin:0 auto;padding:20px 3vw 16px}.display-heading{displ
 @media(max-height:800px) and (min-width:901px){header{height:72px}main{padding-top:14px}.display-heading{margin-bottom:14px}.display-grid{height:calc(100dvh - 218px);min-height:475px}.podium,.standings{padding:16px}.podium-card{padding:12px;min-height:78px}.join{padding-top:12px;margin-top:12px}.join>img{width:56px;height:56px}.join strong{font-size:20px}.runner-row{min-height:39px;padding:4px 12px}.runner-row .runner small{font-size:8px}.runner-row .score{font-size:25px}.score{font-size:30px}}
 @media(max-width:900px){header{gap:14px;padding:16px}.logo img{width:90px}.brand-label{display:none}nav a,nav button{font-size:11px;padding:10px}main{padding:20px 14px}.display-heading{align-items:flex-start}.display-heading h1{font-size:44px}.connection strong{font-size:10px}.connection>span{font-size:9px;max-width:140px;line-height:1.5}.display-grid{display:flex;flex-direction:column;height:auto;gap:18px;min-height:0}.podium,.standings{padding:16px}#podium{gap:10px}.podium-card{min-height:100px}.podium-card .runner strong{font-size:21px}.podium-card .score{font-size:35px}.runner-row{min-height:58px}.join>img{width:66px;height:66px}.join strong{font-size:24px}.runner-row .runner strong{font-size:17px}.runner-row .score{font-size:26px}.page-controls button{width:44px;height:38px}footer{flex-wrap:wrap;line-height:1.8;font-size:10px}}
 @media(max-width:400px){nav button span,nav a span{display:none}.display-heading{flex-wrap:wrap}.connection{text-align:left}.connection>span{max-width:none}.podium-card{gap:10px;padding:12px}.podium-card .score{font-size:31px}}
-@media(prefers-reduced-motion:no-preference){.runner-row{animation:arrive .25s ease-out}@keyframes arrive{from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:none}}}
+/* Event display: generous scan target, podium medals and compact standings. */
+.podium-card{position:relative;isolation:isolate;overflow:hidden;min-height:90px;gap:16px}
+.podium-card .rank{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:17px;min-width:44px;color:var(--medal)}
+.podium-card .rank svg{width:40px;height:40px;stroke-width:1.6;fill:color-mix(in srgb,var(--medal) 18%,transparent);filter:drop-shadow(0 3px 9px color-mix(in srgb,var(--medal) 30%,transparent))}
+.place-1{--medal:#ffd76b;border-color:#e5c36d80;background:linear-gradient(120deg,#51462788,#1b283c)}
+.place-2{--medal:#c5e5f5}.place-3{--medal:#e5ab83}
+.place-1:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 25%,#ffde8418 45%,transparent 65%);background-size:250% 100%}
+.join{gap:22px}.join>img{width:180px;height:180px;flex-shrink:0;padding:0;border-radius:12px;box-shadow:0 0 0 5px #c4ff4915,0 0 35px #c4ff4910}
+.scan-label{display:block;font-size:10px;font-weight:800;letter-spacing:2px;color:#c4ff49;margin-bottom:10px}.join strong{font-size:clamp(24px,2.1vw,38px);line-height:1.05}.join span span{line-height:1.5}
+#standings{flex:1;grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));grid-auto-rows:auto;max-height:calc(var(--rows,1) * clamp(44px,6.3vh,70px))}
+.runner-row{min-height:0;flex-shrink:0}.rank-rise{display:inline-block;margin-top:4px;color:#c4ff49;font-size:10px;font-weight:800}
+.challenge-invite{flex:1;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#91a7c7}
+.challenge-invite>svg{width:clamp(54px,8vh,100px);height:clamp(54px,8vh,100px);color:#e7c367;fill:#e7c36712;filter:drop-shadow(0 0 25px #e7c36725)}
+.challenge-invite strong{font:700 clamp(22px,2.4vw,38px) 'Barlow Condensed',Impact,sans-serif;letter-spacing:1px;color:#d8e3f5}.challenge-invite>span{font-size:12px}
+.page-controls{margin-top:auto;padding-top:10px;flex-shrink:0}
+@media(min-width:1600px){.join>img{width:200px;height:200px}}
+@media(max-height:800px) and (min-width:901px){.display-grid{min-height:470px}.podium-card{min-height:72px;padding:10px;gap:12px}.podium-card .rank svg{width:30px;height:30px}.podium-card .rank{font-size:14px;min-width:34px}.join>img{width:132px;height:132px}.join{gap:16px}.join strong{font-size:27px}.runner-row{min-height:0}.challenge-invite{padding:12px;gap:8px}.challenge-invite>svg{width:56px;height:56px}}
+@media(max-width:900px){#standings{flex:none;max-height:none;grid-template-rows:repeat(var(--rows,1),auto)}.join>img{width:156px;height:156px}.join{gap:18px}.podium-card{min-height:100px}.podium-card .rank svg{width:36px;height:36px}.runner-row{min-height:58px}.challenge-invite{min-height:200px}.join strong{font-size:30px}}
+@media(max-width:400px){.join>img{width:128px;height:128px}.join{gap:14px}.join strong{font-size:26px}.podium-card{gap:10px}.podium-card .runner strong{font-size:18px}.podium-card .score{font-size:28px}.podium-card .rank{min-width:30px}.podium-card .rank svg{width:30px;height:30px}}
+@media(prefers-reduced-motion:no-preference){
+ .runner-row{animation:arrive .35s ease-out}.place-1:before{animation:champion-shine 7s ease-in-out infinite}.place-1 .rank svg,.challenge-invite>svg{animation:trophy-float 4s ease-in-out infinite}.connection strong:not(.offline){animation:live-glow 3s ease-in-out infinite}.improved{animation:score-flash 1.5s ease-out}
+ @keyframes arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+ @keyframes trophy-float{50%{transform:translateY(-4px) rotate(-4deg)}}
+ @keyframes champion-shine{0%,20%{background-position:150% 0}80%,100%{background-position:-100% 0}}
+ @keyframes live-glow{50%{text-shadow:0 0 15px #c4ff4990}}
+ @keyframes score-flash{0%,35%{box-shadow:inset 0 0 0 2px #c4ff49;background-color:#40532d}100%{box-shadow:inset 0 0 0 0 transparent}}
+}
